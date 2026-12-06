@@ -433,17 +433,17 @@ GLuint screen_generate_server_icon_placeholder(const char* server_name) {
 /* ------------------------------------------------------------------------- */
 
 static void screen_title_init(Screen* screen) {
+    TitleScreenData* td = (TitleScreenData*)screen->data;
     if (!screen || !screen->data) return;
-    #define TD ((TitleScreenData*)screen->data)
     UIContext* ui = screen->ui;
     ProtocolContext* protocol = screen->protocol;
     AccountStore* accounts = screen->accounts;
     
     /* Create background world */
-    TD->bg_world = NULL;
-    bg_world_create(&TD->bg_world);
-    if (TD->bg_world) {
-        bg_world_set_camera_params(TD->bg_world, 
+    td->bg_world = NULL;
+    bg_world_create(&td->bg_world);
+    if (td->bg_world) {
+        bg_world_set_camera_params(td->bg_world, 
             0.2f,        /* yaw_speed ~12 deg/sec */
             0.07f,        /* pitch_amplitude ~4 degrees */
             0.15f,        /* pitch_frequency 0.15 Hz */
@@ -452,13 +452,13 @@ static void screen_title_init(Screen* screen) {
         );
     }
     
-    TD->logo_y_offset = 0.0f;
-    TD->logo_bob_timer = 0.0f;
-    TD->splash_timer = 0.0f;
-    TD->splash_cycle_timer = 0.0f;
+    td->logo_y_offset = 0.0f;
+    td->logo_bob_timer = 0.0f;
+    td->splash_timer = 0.0f;
+    td->splash_cycle_timer = 0.0f;
     
     /* Generate version string */
-    snprintf(TD->version_string, sizeof(TD->version_string),
+    snprintf(td->version_string, sizeof(td->version_string),
              "Minecraft 26.3 (Protocol 777)");
     
     /* Initialize splash text */
@@ -467,35 +467,34 @@ static void screen_title_init(Screen* screen) {
     size_t splash_idx = rand() % 12;
     const char* splash_src = splashes[splash_idx];
     size_t splash_len = strlen(splash_src);
-    if (splash_len >= sizeof(TD->splash_text)) splash_len = sizeof(TD->splash_text) - 1;
+    if (splash_len >= sizeof(td->splash_text)) splash_len = sizeof(td->splash_text) - 1;
     for (size_t i = 0; i < splash_len; i++) {
-        TD->splash_text[i] = splashes[splash_idx][i];
+        td->splash_text[i] = splashes[splash_idx][i];
     }
-    TD->splash_text[splash_len] = '\0';
+    td->splash_text[splash_len] = '\0';
     
     /* Create UI widgets */
     UIContext* ui = screen->ui;
     
     /* Singleplayer button */
-    TD->btn_singleplayer = ui_button_create(ui, "Singleplayer", UI_BUTTON_STONE,
+    td->btn_singleplayer = ui_button_create(ui, "Singleplayer", UI_BUTTON_STONE,
         160 - 100, 80, 200, 20, NULL, screen);
     
     /* Multiplayer button */
-    TD->btn_multiplayer = ui_button_create(ui, "Multiplayer", UI_BUTTON_STONE,
+    td->btn_multiplayer = ui_button_create(ui, "Multiplayer", UI_BUTTON_STONE,
         160 - 100, 110, 200, 20, NULL, screen);
     
     /* Options button */
-    TD->btn_options = ui_button_create(ui, "Options", UI_BUTTON_STONE,
+    td->btn_options = ui_button_create(ui, "Options", UI_BUTTON_STONE,
         160 - 100, 140, 200, 20, NULL, screen);
     
     /* Account Manager button */
-    TD->btn_account_manager = ui_button_create(ui, "Account Manager", UI_BUTTON_STONE,
+    td->btn_account_manager = ui_button_create(ui, "Account Manager", UI_BUTTON_STONE,
         160 - 100, 170, 200, 20, NULL, screen);
     
     /* Quit button */
-    TD->btn_quit = ui_button_create(ui, "Quit Game", UI_BUTTON_RED,
+    td->btn_quit = ui_button_create(ui, "Quit Game", UI_BUTTON_RED,
         160 - 100, 200, 200, 20, NULL, screen);
-    #undef TD
 }
 
 static void screen_title_destroy(Screen* screen) {
