@@ -1070,9 +1070,9 @@ static void screen_account_manager_render(Screen* screen, UIContext* ui, float d
         /* Username */
         // font_render_text_with_shadow(ui->font, acc.username, 20, y + 2, 0);
         
-        /* UUID */
+        /* UUID16 */
         char uuid_str[37];
-        bytebuf_format_uuid(&acc.uuid, uuid_str);
+        bytebuf_format_uuid(&acc.UUID16, uuid_str);
         // font_render_text_with_shadow(ui->font, uuid_str, 20, y + 12, 0);
         
         /* Active indicator */
@@ -1167,3 +1167,4 @@ GLuint screen_generate_server_icon_placeholder(const char* server_name) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     return texture;
 }
+

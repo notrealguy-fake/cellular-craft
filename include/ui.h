@@ -26,6 +26,7 @@ extern "C" {
 
 #define UI_MAX_WIDGETS 256
 #define UI_MAX_TEXT_LENGTH 256
+#define MAX_STRING_255 255
 
 /* ------------------------------------------------------------------------- */
 /* UI Types                                                                  */

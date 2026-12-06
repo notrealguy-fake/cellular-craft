@@ -19,7 +19,7 @@ extern "C" {
  * - Big-endian int16/int32/int64/float/double
  * - Boolean (1 byte)
  * - Length-prefixed UTF-8 strings (VarInt length + bytes)
- * - UUID (128-bit, two int64s or 16 raw bytes)
+ * - UUID16 (128-bit, two int64s or 16 raw bytes)
  *
  * All read/write functions return 0 on success, non-zero on error
  * (bounds overflow, invalid VarInt length, etc.).
@@ -327,11 +327,11 @@ int bytebuf_write_string(ByteBuf* buf, const char* str);
 size_t bytebuf_string_size(const char* str);
 
 /* ========================================================================= */
-/* UUID (128-bit)                                                            */
+/* UUID16 (128-bit)                                                            */
 /* ========================================================================= */
 
 /**
- * @brief UUID structure (two int64s: most significant, least significant).
+ * @brief UUID16 structure (two int64s: most significant, least significant).
  */
 typedef struct {
     int64_t msb;  /* Most significant 64 bits */
@@ -339,42 +339,42 @@ typedef struct {
 } ByteBufUUID;
 
 /**
- * @brief Read a UUID (16 bytes, big-endian, two int64s).
+ * @brief Read a UUID16 (16 bytes, big-endian, two int64s).
  *
  * Minecraft protocol: 16 bytes = two int64s (msb, lsb) in big-endian.
  *
  * @param buf Buffer to read from.
- * @param out_uuid Pointer to receive UUID.
+ * @param out_uuid Pointer to receive UUID16.
  * @return 0 on success, non-zero on error (EOF).
  */
 int bytebuf_read_uuid(ByteBuf* buf, ByteBufUUID* out_uuid);
 
 /**
- * @brief Write a UUID (16 bytes, big-endian, two int64s).
+ * @brief Write a UUID16 (16 bytes, big-endian, two int64s).
  *
  * @param buf Buffer to write to.
- * @param uuid UUID to write.
+ * @param UUID16 UUID16 to write.
  * @return 0 on success, non-zero on error (buffer full).
  */
-int bytebuf_write_uuid(ByteBuf* buf, const ByteBufUUID* uuid);
+int bytebuf_write_uuid(ByteBuf* buf, const ByteBufUUID* UUID16);
 
 /**
- * @brief Parse UUID string (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx) to ByteBufUUID.
+ * @brief Parse UUID16 string (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx) to ByteBufUUID.
  *
- * @param str UUID string (36 chars + NUL).
- * @param out_uuid Pointer to receive parsed UUID.
+ * @param str UUID16 string (36 chars + NUL).
+ * @param out_uuid Pointer to receive parsed UUID16.
  * @return 0 on success, non-zero on invalid format.
  */
 int bytebuf_parse_uuid(const char* str, ByteBufUUID* out_uuid);
 
 /**
- * @brief Format UUID to string (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).
+ * @brief Format UUID16 to string (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).
  *
- * @param uuid UUID to format.
+ * @param UUID16 UUID16 to format.
  * @param out_str Buffer to receive string (at least 37 bytes).
  * @return 0 on success, non-zero on buffer too small.
  */
-int bytebuf_format_uuid(const ByteBufUUID* uuid, char* out_str);
+int bytebuf_format_uuid(const ByteBufUUID* UUID16, char* out_str);
 
 /* ========================================================================= */
 /* Byte Array / Raw Bytes                                                    */

@@ -90,7 +90,7 @@ typedef struct JsonHoverEvent {
         } item;
         struct {                    /* For show_entity */
             String255 type;         /* Entity type */
-            UUID uuid;              /* Entity UUID */
+            UUID16 UUID16;              /* Entity UUID16 */
             String32767 name;       /* Custom name */
         } entity;
     } contents;

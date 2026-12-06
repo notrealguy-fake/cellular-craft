@@ -628,3 +628,4 @@ int font_wrap_text(const FontContext* font, const char* text, float max_width, S
 }
 
 /* ------------------------------------------------------------------------- */
+

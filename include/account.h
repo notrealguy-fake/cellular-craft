@@ -13,7 +13,7 @@ extern "C" {
  * @file account.h
  * @brief Offline-mode account management (Minecraft "cracked" accounts).
  *
- * Implements UUID v3 (MD5-based) for "OfflinePlayer:<username>" as per
+ * Implements UUID16 v3 (MD5-based) for "OfflinePlayer:<username>" as per
  * Minecraft Java Edition offline-mode specification.
  *
  * Ownership model:
@@ -26,7 +26,7 @@ extern "C" {
 #define ACCOUNT_USERNAME_MAX_LEN 16
 #define ACCOUNT_USERNAME_BUF_SIZE (ACCOUNT_USERNAME_MAX_LEN + 1)
 
-/* UUID string length: 36 chars + null (format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx) */
+/* UUID16 string length: 36 chars + null (format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx) */
 #define ACCOUNT_UUID_STR_LEN 36
 #define ACCOUNT_UUID_BUF_SIZE (ACCOUNT_UUID_STR_LEN + 1)
 
@@ -34,12 +34,12 @@ extern "C" {
  * @brief Account representation (offline mode).
  *
  * Username: 1-16 ASCII alphanumeric/underscore characters.
- * UUID:     Version 3 (MD5) UUID derived from "OfflinePlayer:<username>".
+ * UUID16:     Version 3 (MD5) UUID16 derived from "OfflinePlayer:<username>".
  * is_active: Whether this account is currently selected/active.
  */
 typedef struct Account {
     char username[ACCOUNT_USERNAME_BUF_SIZE];
-    char uuid[ACCOUNT_UUID_BUF_SIZE];
+    char UUID16[ACCOUNT_UUID_BUF_SIZE];
     bool is_active;
 } Account;
 
@@ -87,10 +87,10 @@ void account_store_destroy(AccountStore* store);
 bool account_validate_username(const char* username);
 
 /**
- * @brief Compute offline-mode UUID v3 for a username.
+ * @brief Compute offline-mode UUID16 v3 for a username.
  *
- * Implements Minecraft's "OfflinePlayer:<username>" UUID v3 (MD5 namespace).
- * Output is formatted as standard RFC 4122 UUID string (36 chars + null).
+ * Implements Minecraft's "OfflinePlayer:<username>" UUID16 v3 (MD5 namespace).
+ * Output is formatted as standard RFC 4122 UUID16 string (36 chars + null).
  *
  * Algorithm:
  *   1. Construct "OfflinePlayer:<username>"
@@ -108,8 +108,8 @@ int account_compute_offline_uuid(const char* username, char out_uuid[ACCOUNT_UUI
 /**
  * @brief Add or update an account in the store.
  *
- * Computes UUID from username, validates, and stores.
- * If username already exists, updates its UUID and sets is_active = true.
+ * Computes UUID16 from username, validates, and stores.
+ * If username already exists, updates its UUID16 and sets is_active = true.
  * Only one account can be active at a time; others are set to inactive.
  *
  * @param store Valid account store.

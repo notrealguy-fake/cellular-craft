@@ -806,3 +806,4 @@ int json_text_resolve_selector(const char* pattern, String255* out_names, int ma
     (void)max_names;
     return 0; /* Not implemented: requires a live server connection. */
 }
+

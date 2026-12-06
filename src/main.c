@@ -34,7 +34,7 @@ int main(int argc, char** argv)
     if (ctx->account_store) {
         Account active;
         if (account_store_get_active(ctx->account_store, &active) == 0) {
-            printf("Active account: %s (%s)\n", active.username, active.uuid);
+            printf("Active account: %s (%s)\n", active.username, active.UUID16);
         }
     }
 

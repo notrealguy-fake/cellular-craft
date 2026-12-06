@@ -371,14 +371,14 @@ int protocol_parse_pong_response(ProtocolContext* ctx, const ByteBuf* payload, i
  * @brief Write Login Start packet (serverbound, state=LOGIN).
  *
  * Packet ID: 0x00
- * Fields: name (String), uuid (UUID, optional for offline-mode but we send it)
+ * Fields: name (String), UUID16 (UUID16, optional for offline-mode but we send it)
  *
  * @param ctx Protocol context (must be in LOGIN state).
  * @param username Player username (1-16 chars, alphanumeric/underscore).
- * @param uuid Player UUID (offline-mode UUID v3 from "OfflinePlayer:<username>").
+ * @param UUID16 Player UUID16 (offline-mode UUID16 v3 from "OfflinePlayer:<username>").
  * @return 0 on success, non-zero on error.
  */
-int protocol_write_login_start(ProtocolContext* ctx, const char* username, const ByteBufUUID* uuid);
+int protocol_write_login_start(ProtocolContext* ctx, const char* username, const ByteBufUUID* UUID16);
 
 /**
  * @brief Write Login Acknowledge packet (serverbound, state=LOGIN or CONFIGURATION).
@@ -408,11 +408,11 @@ int protocol_parse_set_compression(ProtocolContext* ctx, const ByteBuf* payload,
  * @brief Parse Login Success packet (clientbound, state=LOGIN).
  *
  * Packet ID: 0x02
- * Fields: uuid (UUID), username (String), properties (array, optional)
+ * Fields: UUID16 (UUID16), username (String), properties (array, optional)
  *
  * @param ctx Protocol context.
  * @param payload Payload buffer from received packet.
- * @param out_uuid Pointer to receive UUID (may be NULL).
+ * @param out_uuid Pointer to receive UUID16 (may be NULL).
  * @param out_username Buffer to receive username (may be NULL, max 17 bytes).
  * @return 0 on success, non-zero on error.
  */
@@ -625,7 +625,7 @@ typedef struct PlayerState {
 
     /* Player identity */
     int32_t entity_id;        /* Player's entity ID */
-    ByteBufUUID uuid;         /* Player's UUID */
+    ByteBufUUID UUID16;         /* Player's UUID16 */
     char username[17];        /* Player's username */
 
     /* Game mode and abilities */
@@ -730,7 +730,7 @@ int protocol_write_teleport_confirm(ProtocolContext* ctx, int32_t teleport_id);
  * @brief Parse Spawn Player packet (clientbound, state=PLAY).
  *
  * Packet ID: 0x01
- * Fields: entity_id (VarInt), uuid (UUID), x (Double), y (Double), z (Double),
+ * Fields: entity_id (VarInt), UUID16 (UUID16), x (Double), y (Double), z (Double),
  *         yaw (Float), pitch (Float)
  *
  * Updates internal PlayerState if this is our player.

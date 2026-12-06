@@ -557,15 +557,15 @@ int bytebuf_read_string(ByteBuf* buf, char* out_str, size_t max_len, size_t* out
 }
 
 /* ------------------------------------------------------------------------- */
-/* UUID (128-bit)                                                            */
+/* UUID16 (128-bit)                                                            */
 /* ------------------------------------------------------------------------- */
 
-int bytebuf_write_uuid(ByteBuf* buf, const ByteBufUUID* uuid)
+int bytebuf_write_uuid(ByteBuf* buf, const ByteBufUUID* UUID16)
 {
-    if (!buf || !uuid) return BB_INVALID;
-    int result = bytebuf_write_i64(buf, uuid->msb);
+    if (!buf || !UUID16) return BB_INVALID;
+    int result = bytebuf_write_i64(buf, UUID16->msb);
     if (result != BB_OK) return result;
-    return bytebuf_write_i64(buf, uuid->lsb);
+    return bytebuf_write_i64(buf, UUID16->lsb);
 }
 
 int bytebuf_read_uuid(ByteBuf* buf, ByteBufUUID* out_uuid)
@@ -619,12 +619,12 @@ int bytebuf_parse_uuid(const char* str, ByteBufUUID* out_uuid)
     return BB_OK;
 }
 
-int bytebuf_format_uuid(const ByteBufUUID* uuid, char* out_str)
+int bytebuf_format_uuid(const ByteBufUUID* UUID16, char* out_str)
 {
-    if (!uuid || !out_str) return BB_INVALID;
+    if (!UUID16 || !out_str) return BB_INVALID;
 
-    uint64_t msb = (uint64_t)uuid->msb;
-    uint64_t lsb = (uint64_t)uuid->lsb;
+    uint64_t msb = (uint64_t)UUID16->msb;
+    uint64_t lsb = (uint64_t)UUID16->lsb;
 
     int written = snprintf(out_str, 37,
         "%08x-%04x-%04x-%04x-%012llx",

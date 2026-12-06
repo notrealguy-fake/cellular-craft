@@ -101,11 +101,11 @@ static inline int read_string32767(ByteBuf *buf, String32767 *out_str) {
     return bytebuf_read_bytes(buf, (uint8_t*)out_str->data, len);
 }
 
-static inline int write_uuid(ByteBuf *buf, const UUID uuid) {
-    return bytebuf_write_bytes(buf, uuid, 16);
+static inline int write_uuid(ByteBuf *buf, const UUID16 UUID16) {
+    return bytebuf_write_bytes(buf, UUID16, 16);
 }
 
-static inline int read_uuid(ByteBuf *buf, UUID out_uuid) {
+static inline int read_uuid(ByteBuf *buf, UUID16 out_uuid) {
     return bytebuf_read_bytes(buf, out_uuid, 16);
 }
 
@@ -172,12 +172,12 @@ int protocol_26_3_write_string255(ByteBuf *buf, const String255 *str) {
     return write_string255(buf, str);
 }
 
-int protocol_26_3_read_uuid(ByteBuf *buf, UUID out_uuid) {
+int protocol_26_3_read_uuid(ByteBuf *buf, UUID16 out_uuid) {
     return read_uuid(buf, out_uuid);
 }
 
-int protocol_26_3_write_uuid(ByteBuf *buf, const UUID uuid) {
-    return write_uuid(buf, uuid);
+int protocol_26_3_write_uuid(ByteBuf *buf, const UUID16 UUID16) {
+    return write_uuid(buf, UUID16);
 }
 
 int protocol_26_3_read_position(ByteBuf *buf, Position *out_pos) {
@@ -212,12 +212,12 @@ int protocol_26_3_write_string255(ByteBuf *buf, const String255 *str) {
     return write_string255(buf, str);
 }
 
-int protocol_26_3_read_uuid(ByteBuf *buf, UUID out_uuid) {
+int protocol_26_3_read_uuid(ByteBuf *buf, UUID16 out_uuid) {
     return read_uuid(buf, out_uuid);
 }
 
-int protocol_26_3_write_uuid(ByteBuf *buf, const UUID uuid) {
-    return write_uuid(buf, uuid);
+int protocol_26_3_write_uuid(ByteBuf *buf, const UUID16 UUID16) {
+    return write_uuid(buf, UUID16);
 }
 
 int protocol_26_3_read_position(ByteBuf *buf, Position *out_pos) {
@@ -252,12 +252,12 @@ int protocol_26_3_write_string255(ByteBuf *buf, const String255 *str) {
     return write_string255(buf, str);
 }
 
-int protocol_26_3_read_uuid(ByteBuf *buf, UUID out_uuid) {
+int protocol_26_3_read_uuid(ByteBuf *buf, UUID16 out_uuid) {
     return read_uuid(buf, out_uuid);
 }
 
-int protocol_26_3_write_uuid(ByteBuf *buf, const UUID uuid) {
-    return write_uuid(buf, uuid);
+int protocol_26_3_write_uuid(ByteBuf *buf, const UUID16 UUID16) {
+    return write_uuid(buf, UUID16);
 }
 
 int protocol_26_3_read_position(ByteBuf *buf, Position *out_pos) {
@@ -277,14 +277,14 @@ int protocol_26_3_write_byte_array(ByteBuf *buf, const uint8_t *data, size_t len
 }
 
 /* ------------------------------------------------------------------------- */
-/* Offline UUID Generation                                                    */
+/* Offline UUID16 Generation                                                    */
 /* ------------------------------------------------------------------------- */
 
 static void md5_transform(uint32_t state[4], const uint8_t block[64]);
 static void md5_update(uint8_t *input, size_t len, uint32_t state[4], uint64_t *count, uint8_t buffer[64]);
 static void md5_final(uint8_t digest[16], uint32_t state[4], uint64_t *count, uint8_t buffer[64]);
 
-int protocol_26_3_compute_offline_uuid(const char *username, UUID out_uuid) {
+int protocol_26_3_compute_offline_uuid(const char *username, UUID16 out_uuid) {
     if (!username || !out_uuid) return -1;
     
     size_t len = strlen(username);
@@ -477,10 +477,10 @@ static void md5_final(uint8_t digest[16], uint32_t state[4], uint64_t *count, ui
 }
 
 /* ------------------------------------------------------------------------- */
-/* Offline UUID Helper                                                        */
+/* Offline UUID16 Helper                                                        */
 /* ------------------------------------------------------------------------- */
 
-int protocol_26_3_get_offline_uuid_from_store(AccountStore *store, UUID out_uuid) {
+int protocol_26_3_get_offline_uuid_from_store(AccountStore *store, UUID16 out_uuid) {
     if (!store || !out_uuid) return -1;
     
     Account active;
@@ -524,7 +524,7 @@ int protocol_26_3_encode_login_start(ByteBuf *buf, const LoginStartPacket *pkt) 
     
     if (write_varint(buf, 0x00) != 0) return -1;
     if (write_string255(buf, &pkt->username) != 0) return -1;
-    if (write_uuid(buf, pkt->uuid) != 0) return -1;
+    if (write_uuid(buf, pkt->UUID16) != 0) return -1;
     return 0;
 }
 
@@ -754,7 +754,7 @@ int protocol_26_3_encode_client_status(ByteBuf *buf, const ClientStatusPacket *p
 /* Deserialization (Decode Clientbound <- ByteBuf)                           */
 /* ------------------------------------------------------------------------- */
 
-static int read_uuid_safe(ByteBuf *buf, UUID out_uuid) {
+static int read_uuid_safe(ByteBuf *buf, UUID16 out_uuid) {
     return bytebuf_read_bytes(buf, out_uuid, 16);
 }
 
@@ -830,7 +830,7 @@ static int decode_login_success(ByteBuf *buf, void **out_pkt) {
     LoginSuccessPacket *pkt = calloc(1, sizeof(LoginSuccessPacket));
     if (!pkt) return -1;
     
-    if (read_uuid_safe(buf, pkt->uuid) != 0) { free(pkt); return -1; }
+    if (read_uuid_safe(buf, pkt->UUID16) != 0) { free(pkt); return -1; }
     if (read_string255(buf, &pkt->username) != 0) { free(pkt); return -1; }
     
     /* Skip properties array for offline mode */
@@ -990,11 +990,11 @@ int protocol_26_3_skip_unknown_packet(ByteBuf *buf, ConnState state, int32_t pac
 }
 
 /* ------------------------------------------------------------------------- */
-/* Offline UUID from AccountStore                                            */
+/* Offline UUID16 from AccountStore                                            */
 /* ------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------------------- */
-/* Login Start with Offline UUID Integration                                 */
+/* Login Start with Offline UUID16 Integration                                 */
 /* ------------------------------------------------------------------------- */
 
 int protocol_26_3_create_login_start_from_store(AccountStore *store, ByteBuf *buf) {
@@ -1003,19 +1003,19 @@ int protocol_26_3_create_login_start_from_store(AccountStore *store, ByteBuf *bu
     Account active;
     if (account_store_get_active(store, &active) != 0) return -1;
     
-    UUID uuid;
-    if (protocol_26_3_compute_offline_uuid(active.username, uuid) != 0) return -1;
+    UUID16 UUID16;
+    if (protocol_26_3_compute_offline_uuid(active.username, UUID16) != 0) return -1;
     
     LoginStartPacket pkt = {
         .username = {0},
-        .uuid = {0}
+        .UUID16 = {0}
     };
     
     size_t len = strlen(active.username);
     if (len > 255) return -1;
     memcpy(pkt.username.data, active.username, len);
     pkt.username.len = (uint16_t)len;
-    memcpy(pkt.uuid, uuid, 16);
+    memcpy(pkt.UUID16, UUID16, 16);
     
     return protocol_26_3_encode_login_start(buf, &pkt);
 }

@@ -457,3 +457,4 @@ void app_print_usage(const char* program_name)
     printf("  --no-vsync             Disable vertical sync\n");
     printf("  --help, -h             Show this help and exit\n");
 }
+

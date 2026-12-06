@@ -1029,35 +1029,35 @@ static int protocol_write_login_start_cb(ByteBuf* buf, void* user_data)
 {
     struct {
         const char* username;
-        const ByteBufUUID* uuid;
+        const ByteBufUUID* UUID16;
     }* args = (void*)user_data;
 
     int result = bytebuf_write_string(buf, args->username);
     if (result != 0) return result;
-    return bytebuf_write_uuid(buf, args->uuid);
+    return bytebuf_write_uuid(buf, args->UUID16);
 }
 
 /**
  * @brief Write Login Start packet (serverbound, state=LOGIN).
  *
  * Packet ID: 0x00
- * Fields: name (String), uuid (UUID)
+ * Fields: name (String), UUID16 (UUID16)
  *
  * @param ctx Protocol context (must be in LOGIN state).
  * @param username Player username (1-16 chars, alphanumeric/underscore).
- * @param uuid Player UUID (offline-mode UUID v3 from "OfflinePlayer:<username>").
+ * @param UUID16 Player UUID16 (offline-mode UUID16 v3 from "OfflinePlayer:<username>").
  * @return 0 on success, non-zero on error.
  */
-int protocol_write_login_start(ProtocolContext* ctx, const char* username, const ByteBufUUID* uuid)
+int protocol_write_login_start(ProtocolContext* ctx, const char* username, const ByteBufUUID* UUID16)
 {
     if (!ctx) return PROTOCOL_EINVAL;
     if (ctx->state != PROTOCOL_STATE_LOGIN) return PROTOCOL_EBADSTATE;
-    if (!username || !uuid) return PROTOCOL_EINVAL;
+    if (!username || !UUID16) return PROTOCOL_EINVAL;
 
     struct {
         const char* username;
-        const ByteBufUUID* uuid;
-    } args = { .username = username, .uuid = uuid };
+        const ByteBufUUID* UUID16;
+    } args = { .username = username, .UUID16 = UUID16 };
 
     return protocol_write_packet_with(ctx, PKT_LOGIN_LOGIN_START,
                                        protocol_write_login_start_cb, &args);
@@ -1112,11 +1112,11 @@ int protocol_parse_set_compression(ProtocolContext* ctx, const ByteBuf* payload,
  * @brief Parse Login Success packet (clientbound, state=LOGIN).
  *
  * Packet ID: 0x02
- * Fields: uuid (UUID), username (String), properties (array, optional)
+ * Fields: UUID16 (UUID16), username (String), properties (array, optional)
  *
  * @param ctx Protocol context.
  * @param payload Payload buffer from received packet.
- * @param out_uuid Pointer to receive UUID (may be NULL).
+ * @param out_uuid Pointer to receive UUID16 (may be NULL).
  * @param out_username Buffer to receive username (may be NULL, max 17 bytes).
  * @return 0 on success, non-zero on error.
  */
@@ -1127,10 +1127,10 @@ int protocol_parse_login_success(ProtocolContext* ctx, const ByteBuf* payload,
     if (!payload) return PROTOCOL_EINVAL;
 
     ByteBuf* buf = (ByteBuf*)payload;
-    ByteBufUUID uuid = {0};
+    ByteBufUUID UUID16 = {0};
     char username[17] = {0};
 
-    int result = bytebuf_read_uuid(buf, &uuid);
+    int result = bytebuf_read_uuid(buf, &UUID16);
     if (result != 0) return result;
 
     result = bytebuf_read_string(buf, username, sizeof(username), NULL);
@@ -1149,7 +1149,7 @@ int protocol_parse_login_success(ProtocolContext* ctx, const ByteBuf* payload,
         bytebuf_read_string(buf, prop_sig, sizeof(prop_sig), NULL);  /* Optional, but we read anyway */
     }
 
-    if (out_uuid) *out_uuid = uuid;
+    if (out_uuid) *out_uuid = UUID16;
     if (out_username) strncpy(out_username, username, 16);
 
     return PROTOCOL_OK;
@@ -1794,7 +1794,7 @@ int protocol_write_teleport_confirm(ProtocolContext* ctx, int32_t teleport_id)
  * @brief Parse Spawn Player packet (clientbound, state=PLAY).
  *
  * Packet ID: 0x01
- * Fields: entity_id (VarInt), uuid (UUID), x (Double), y (Double), z (Double),
+ * Fields: entity_id (VarInt), UUID16 (UUID16), x (Double), y (Double), z (Double),
  *         yaw (Float), pitch (Float)
  *
  * Updates internal PlayerState if this is our player.
@@ -1821,8 +1821,8 @@ int protocol_parse_spawn_player(ProtocolContext* ctx, const ByteBuf* payload, in
     if (!player->state_valid || player->entity_id == entity_id) {
         player->entity_id = entity_id;
 
-        /* UUID */
-        result = bytebuf_read_uuid(buf, &player->uuid);
+        /* UUID16 */
+        result = bytebuf_read_uuid(buf, &player->UUID16);
         if (result != 0) return result;
 
         /* Position */
@@ -1842,8 +1842,8 @@ int protocol_parse_spawn_player(ProtocolContext* ctx, const ByteBuf* payload, in
         player->state_valid = true;
         player->last_update_tick++;
     } else {
-        /* Skip UUID and position/rotation for other players */
-        int32_t skip_len = 16 + 8 + 8 + 8 + 4 + 4; /* UUID + 3 doubles + 2 floats */
+        /* Skip UUID16 and position/rotation for other players */
+        int32_t skip_len = 16 + 8 + 8 + 8 + 4 + 4; /* UUID16 + 3 doubles + 2 floats */
         bytebuf_advance_read(buf, skip_len);
     }
 

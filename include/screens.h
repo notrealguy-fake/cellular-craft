@@ -193,7 +193,7 @@ typedef struct MultiplayerScreenData {
  * @brief Create multiplayer server list screen.
  * @param ui UI context.
  * @param protocol Protocol context (for server communication).
- * @param accounts Account store (for offline UUID).
+ * @param accounts Account store (for offline UUID16).
  * @param out_screen Pointer to receive created screen.
  * @return 0 on success, non-zero on failure.
  */
@@ -265,7 +265,7 @@ typedef struct ConnectingScreenData {
     Account active_account;
     char server_address[256];
     uint16_t server_port;
-    UUID player_uuid;
+    UUID16 player_uuid;
     String255 username;
     
     /* Animation */

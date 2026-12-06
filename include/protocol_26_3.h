@@ -50,7 +50,7 @@ typedef enum ConnState {
 /* Common Types                                                              */
 /* ------------------------------------------------------------------------- */
 
-typedef uint8_t UUID[16];  /* 16-byte UUID, big-endian */
+typedef uint8_t UUID16[16];  /* 16-byte UUID16, big-endian */
 
 typedef struct {
     char data[256];
@@ -120,7 +120,7 @@ typedef struct {
 /* Login Serverbound: 0x00 Login Start */
 typedef struct {
     String255 username;  /* 1-16 chars, alphanumeric/underscore */
-    UUID uuid;           /* Offline UUID v3 (MD5 of "OfflinePlayer:<username>") */
+    UUID16 UUID16;           /* Offline UUID16 v3 (MD5 of "OfflinePlayer:<username>") */
 } LoginStartPacket;
 
 /* Login Serverbound: 0x01 Encryption Response */
@@ -167,7 +167,7 @@ typedef struct {
 
 /* Login Clientbound: 0x02 Login Success */
 typedef struct {
-    UUID uuid;                /* UUID (16 bytes) */
+    UUID16 UUID16;                /* UUID16 (16 bytes) */
     String255 username;       /* String */
     /* properties array - omitted for offline mode */
 } LoginSuccessPacket;
@@ -353,7 +353,7 @@ typedef struct {
 typedef struct {
     String32767 json_content;
     int8_t position;  /* Byte: 0=chat, 1=system, 2=action bar */
-    UUID sender;      /* UUID */
+    UUID16 sender;      /* UUID16 */
 } ChatMessagePacket;
 
 /* Play Clientbound: 0x1A Disconnect */
@@ -371,7 +371,7 @@ typedef struct {
 /* Play Clientbound: 0x02 Spawn Living Entity */
 typedef struct {
     int32_t entity_id;
-    UUID uuid;
+    UUID16 UUID16;
     int32_t entity_type;  /* VarInt */
     double x, y, z;
     float yaw, pitch, head_pitch;
@@ -518,17 +518,17 @@ typedef struct {
 } Packet;
 
 /* ------------------------------------------------------------------------- */
-/* Offline UUID Generation                                                   */
+/* Offline UUID16 Generation                                                   */
 /* ------------------------------------------------------------------------- */
 
 /**
- * @brief Compute offline-mode UUID v3 for a username.
+ * @brief Compute offline-mode UUID16 v3 for a username.
  * 
  * @param username Validated username (1-16 chars, alphanumeric/underscore).
  * @param out_uuid 16-byte output buffer.
  * @return 0 on success, non-zero on failure.
  */
-int protocol_26_3_compute_offline_uuid(const char *username, UUID out_uuid);
+int protocol_26_3_compute_offline_uuid(const char *username, UUID16 out_uuid);
 
 /* ------------------------------------------------------------------------- */
 /* Serialization (Encode Serverbound -> ByteBuf)                             */
@@ -650,17 +650,17 @@ int protocol_26_3_decode_packet(ByteBuf *buf, ConnState state, int32_t packet_id
 int protocol_26_3_skip_unknown_packet(ByteBuf *buf, ConnState state, int32_t packet_id, int32_t packet_length);
 
 /* ------------------------------------------------------------------------- */
-/* Offline UUID Helper                                                       */
+/* Offline UUID16 Helper                                                       */
 /* ------------------------------------------------------------------------- */
 
 /**
- * @brief Compute offline-mode UUID from AccountStore.
+ * @brief Compute offline-mode UUID16 from AccountStore.
  * 
  * @param store AccountStore containing the active account.
  * @param out_uuid 16-byte output buffer.
  * @return 0 on success, non-zero on failure.
  */
-int protocol_26_3_get_offline_uuid_from_store(AccountStore *store, UUID out_uuid);
+int protocol_26_3_get_offline_uuid_from_store(AccountStore *store, UUID16 out_uuid);
 
 /* ------------------------------------------------------------------------- */
 /* Public Helper Functions (for testing/decoding)                            */
@@ -703,16 +703,16 @@ int protocol_26_3_read_string255(ByteBuf *buf, String255 *out_str);
 int protocol_26_3_write_string255(ByteBuf *buf, const String255 *str);
 
 /**
- * @brief Read a UUID (16 bytes) from a ByteBuf.
+ * @brief Read a UUID16 (16 bytes) from a ByteBuf.
  * @return 0 on success, non-zero on error.
  */
-int protocol_26_3_read_uuid(ByteBuf *buf, UUID out_uuid);
+int protocol_26_3_read_uuid(ByteBuf *buf, UUID16 out_uuid);
 
 /**
- * @brief Write a UUID (16 bytes) to a ByteBuf.
+ * @brief Write a UUID16 (16 bytes) to a ByteBuf.
  * @return 0 on success, non-zero on error.
  */
-int protocol_26_3_write_uuid(ByteBuf *buf, const UUID uuid);
+int protocol_26_3_write_uuid(ByteBuf *buf, const UUID16 UUID16);
 
 /**
  * @brief Read a Position (packed x, y, z) from a ByteBuf.

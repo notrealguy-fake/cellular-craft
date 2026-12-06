@@ -726,3 +726,4 @@ void bg_world_set_block(BgWorld* world, int32_t x, int32_t y, int32_t z, BgBlock
     chunk->mesh_dirty = true;
 }
 
+

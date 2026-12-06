@@ -338,7 +338,7 @@ int account_compute_offline_uuid(const char* username, char out_uuid[ACCOUNT_UUI
     /* Byte 8 is digest[8] */
     digest[8] = (digest[8] & 0x3F) | 0x80;  /* Variant 1 (RFC 4122) */
 
-    /* Format as UUID string: 8-4-4-4-12 */
+    /* Format as UUID16 string: 8-4-4-4-12 */
     static const char* hex = "0123456789abcdef";
     char* p = out_uuid;
 
@@ -415,7 +415,7 @@ int account_store_add(AccountStore* store, const char* username, Account* out_ac
     strncpy(acc->username, username, ACCOUNT_USERNAME_MAX_LEN);
     acc->username[ACCOUNT_USERNAME_MAX_LEN] = '\0';
 
-    if (account_compute_offline_uuid(username, acc->uuid) != 0) {
+    if (account_compute_offline_uuid(username, acc->UUID16) != 0) {
         if (is_new) {
             store->count--;
         }
@@ -605,7 +605,7 @@ int account_store_save(const AccountStore* store, const char* filepath)
     for (size_t i = 0; i < store->count; i++) {
         const Account* acc = &store->accounts[i];
         if (fwrite(acc->username, 1, ACCOUNT_USERNAME_BUF_SIZE, f) != ACCOUNT_USERNAME_BUF_SIZE ||
-            fwrite(acc->uuid, 1, ACCOUNT_UUID_BUF_SIZE, f) != ACCOUNT_UUID_BUF_SIZE) {
+            fwrite(acc->UUID16, 1, ACCOUNT_UUID_BUF_SIZE, f) != ACCOUNT_UUID_BUF_SIZE) {
             result = -1;
             goto cleanup;
         }
@@ -689,7 +689,7 @@ int account_store_load(AccountStore* store, const char* filepath)
     for (uint32_t i = 0; i < count; i++) {
         Account* acc = &store->accounts[i];
         if (fread(acc->username, 1, ACCOUNT_USERNAME_BUF_SIZE, f) != ACCOUNT_USERNAME_BUF_SIZE ||
-            fread(acc->uuid, 1, ACCOUNT_UUID_BUF_SIZE, f) != ACCOUNT_UUID_BUF_SIZE) {
+            fread(acc->UUID16, 1, ACCOUNT_UUID_BUF_SIZE, f) != ACCOUNT_UUID_BUF_SIZE) {
             result = -1;
             goto cleanup;
         }

@@ -48,6 +48,7 @@ static const Vec4 BTN_RED_PRESS = {0.55f, 0.15f, 0.15f, 1.0f};
 static const Vec4 BTN_SMALL_BASE = {0.40f, 0.40f, 0.40f, 1.0f};
 static const Vec4 BTN_SMALL_HOVER = {0.50f, 0.50f, 0.50f, 1.0f};
 static const Vec4 BTN_SMALL_PRESS = {0.30f, 0.30f, 0.30f, 1.0f};
+static const Vec4 BTN_SMALL_DISABLED = {0.25f, 0.25f, 0.25f, 0.5f};
 
 static const Vec4 PANEL_DIRT = {0.30f, 0.22f, 0.15f, 0.95f};
 static const Vec4 DEEP_SLATE = {0.18f, 0.18f, 0.20f, 0.95f};
@@ -148,7 +149,7 @@ void ui_widget_destroy(UIWidget* widget) {
 int ui_widget_add_child(UIWidget* parent, UIWidget* child) {
     if (!parent || !child) return -1;
     
-    child->parent = widget;
+    child->parent = parent;
     
     if (!parent->first_child) {
         parent->first_child = child;
@@ -183,12 +184,12 @@ static void ui_button_draw(UIWidget* widget, float x, float y, bool hovered, boo
     if (!widget || !widget->data) return;
     
     UIButtonData* data = (UIButtonData*)widget->data;
-    bool hovered = (widget->flags & UI_WIDGET_HOVERED) != 0;
-    bool pressed = (widget->flags & UI_WIDGET_PRESSED) != 0;
+    bool is_hovered = (widget->flags & UI_WIDGET_HOVERED) != 0;
+    bool is_pressed = (widget->flags & UI_WIDGET_PRESSED) != 0;
     bool disabled = (widget->flags & UI_WIDGET_ENABLED) == 0;
     
     Vec4 base, hover, press;
-    switch (widget->data) {
+    switch (data->style) {
         case UI_BUTTON_STONE:
             base = BTN_STONE_BASE; hover = BTN_STONE_HOVER; press = BTN_STONE_PRESS; break;
         case UI_BUTTON_SLATE:
@@ -205,9 +206,9 @@ static void ui_button_draw(UIWidget* widget, float x, float y, bool hovered, boo
     
     if (disabled) {
         // Draw disabled
-    } else if (pressed) {
+    } else if (is_pressed) {
         // Draw pressed
-    } else if (hovered) {
+    } else if (is_hovered) {
         // Draw hover
     } else {
         // Draw base
@@ -1385,49 +1386,4 @@ int ui_calculate_gui_scale(int width, int height) {
     else scale = 1;
     
     return scale;
-}
-
-/* ------------------------------------------------------------------------- */
-/* Virtual to Screen Coordinates                                             */
-/* ------------------------------------------------------------------------- */
-
-void ui_virtual_to_screen(const UIContext* ui, float vx, float vy, int* out_x, int* out_y) {
-    if (!ui || !out_x || !out_y) return;
-    float scale = ui_get_gui_scale(ui);
-    *out_x = (int)(vx * scale);
-    *out_y = (int)(vy * scale);
-}
-
-void ui_screen_to_virtual(const UIContext* ui, int sx, int sy, float* out_vx, float* out_vy) {
-    if (!ui || !out_vx || !out_vy) return;
-    float scale = ui_get_gui_scale(ui);
-    *out_vx = sx / scale;
-    *out_vy = sy / scale;
-}
-
-float ui_get_gui_scale(const UIContext* ui) {
-    return (float)ui->scale_config.gui_scale;
-}
-
-/* ------------------------------------------------------------------------- */
-/* Widget Hit Testing                                                        */
-/* ------------------------------------------------------------------------- */
-
-bool ui_widget_contains_point(const UIWidget* widget, float x, float y) {
-    if (!widget) return false;
-    return (x >= widget->x && x < widget->x + widget->width &&
-            y >= widget->y && y < widget->y + widget->height);
-}
-
-UIWidget* ui_find_widget_at(const UIContext* ui, float x, float y) {
-    if (!ui) return NULL;
-    
-    /* Check widgets in reverse order (top-most first) */
-    for (int i = ui->widget_count - 1; i >= 0; i--) {
-        UIWidget* w = ui->widgets[i];
-        if (w && (w->flags & UI_WIDGET_VISIBLE) && ui_widget_contains_point(w, x, y)) {
-            return w;
-        }
-    }
-    return NULL;
 }
