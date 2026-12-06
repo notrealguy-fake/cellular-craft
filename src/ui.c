@@ -354,7 +354,7 @@ void ui_textbox_set_text(UIWidget* textbox, const char* text) {
     UITextBoxData* data = (UITextBoxData*)textbox->data;
     if (text) {
         size_t len = strlen(text);
-        if (len > (size_t)textbox->data->max_length) len = data->max_length;
+        if (len > (size_t)data->max_length) len = data->max_length;
         memcpy(data->buffer, text, len);
         data->buffer[len] = '\0';
         data->length = (uint16_t)len;

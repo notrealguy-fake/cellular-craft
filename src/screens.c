@@ -461,11 +461,14 @@ static void screen_title_init(Screen* screen) {
     /* Initialize splash text */
     srand((unsigned)time(NULL));
     const char** splashes = (rand() % 2 == 0) ? SPLASH_TEXTS : SPLASH_TEXTS_2;
-    strncpy(data->splash_text, splashes[rand() % 12], sizeof(data->splash_text) - 1);
-    data->splash_text[sizeof(data->splash_text) - 1] = '\0';
+    size_t splash_idx = rand() % 12;
+    size_t copy_len = strlen(splashes[splash_idx]);
+    if (copy_len >= sizeof(data->splash_text)) copy_len = sizeof(data->splash_text) - 1;
+    memcpy(data->splash_text, splashes[splash_idx], copy_len);
+    data->splash_text[copy_len] = '\0';
     
     /* Create UI widgets */
-    UIContext* ui = screen->ui;
+    /* UIContext* ui = screen->ui;  -- already declared above */
     
     /* Singleplayer button */
     data->btn_singleplayer = ui_button_create(ui, "Singleplayer", UI_BUTTON_STONE,

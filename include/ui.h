@@ -474,23 +474,9 @@ int ui_calculate_gui_scale(int width, int height);
 /* Virtual to Screen Coordinates                                             */
 /* ------------------------------------------------------------------------- */
 
-static inline void ui_virtual_to_screen(const UIContext* ui, float vx, float vy,
-                                         int* out_x, int* out_y) {
-    float scale = ui_get_gui_scale((UIContext*)ui);
-    *out_x = (int)(vx * scale);
-    *out_y = (int)(vy * scale);
-}
-
-static inline void ui_screen_to_virtual(const UIContext* ui, int sx, int sy,
-                                         float* out_vx, float* out_vy) {
-    float scale = ui_get_gui_scale((UIContext*)ui);
-    *out_vx = sx / scale;
-    *out_vy = sy / scale;
-}
-
-static inline float ui_get_gui_scale(const UIContext* ui) {
-    return (float)ui->scale_config.gui_scale;
-}
+void ui_virtual_to_screen(const UIContext* ui, float vx, float vy, int* out_x, int* out_y);
+void ui_screen_to_virtual(const UIContext* ui, int sx, int sy, float* out_vx, float* out_vy);
+float ui_get_gui_scale(const UIContext* ui);
 
 #ifdef __cplusplus
 }
