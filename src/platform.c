@@ -162,8 +162,8 @@ int platform_create(const PlatformConfig* config, PlatformContext** out_ctx)
     /* Configure OpenGL context */
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, cfg.gl_major_version);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, cfg.gl_minor_version);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_FALSE);
     glfwWindowHint(GLFW_RESIZABLE, cfg.resizable ? GLFW_TRUE : GLFW_FALSE);
     if (cfg.msaa_samples > 0) {
         glfwWindowHint(GLFW_SAMPLES, cfg.msaa_samples);

@@ -95,7 +95,7 @@ typedef struct {
 
 /* Status Serverbound: 0x00 Status Request */
 typedef struct {
-    /* no fields */
+    uint8_t _reserved;  /* C11: empty structs are not valid in MSVC C mode */
 } StatusRequestPacket;
 
 /* Status Serverbound: 0x01 Ping Request */
@@ -141,7 +141,7 @@ typedef struct {
 
 /* Login Serverbound: 0x03 Login Acknowledged */
 typedef struct {
-    /* no fields */
+    uint8_t _reserved;  /* C11: empty structs are not valid in MSVC C mode */
 } LoginAcknowledgedPacket;
 
 /* Login Serverbound: 0x04 Cookie Response */
@@ -223,7 +223,7 @@ typedef struct {
 
 /* Configuration Serverbound: 0x03 Acknowledge Finish Configuration */
 typedef struct {
-    /* no fields */
+    uint8_t _reserved;  /* C11: empty structs are not valid in MSVC C mode */
 } AcknowledgeFinishConfigurationPacket;
 
 /* Configuration Serverbound: 0x04 Keep Alive */
@@ -244,12 +244,12 @@ typedef struct {
 
 /* Configuration Clientbound: 0x01 Finish Configuration */
 typedef struct {
-    /* no fields */
+    uint8_t _reserved;  /* C11: empty structs are not valid in MSVC C mode */
 } FinishConfigurationPacket;
 
 /* Configuration Clientbound: 0x02 Clientbound Known Packs */
 typedef struct {
-    /* known packs array */
+    uint8_t _reserved;  /* known packs array (unsupported) */
 } ClientboundKnownPacksPacket;
 
 /* Configuration Clientbound: 0x03 Clientbound Keep Alive */
@@ -280,52 +280,52 @@ typedef ConfigDisconnectPacket ConfigDisconnectPacket2;
 
 /* Configuration Clientbound: 0x0A Post Effects (NEW in 26.3) */
 typedef struct {
-    /* post effects data */
+    uint8_t _reserved;  /* post effects data (unsupported) */
 } PostEffectsPacket;
 
 /* Configuration Clientbound: 0x0B Store Cookie */
 typedef struct {
-    /* cookie data */
+    uint8_t _reserved;  /* cookie data (unsupported) */
 } StoreCookiePacket;
 
 /* Configuration Clientbound: 0x0C Resource Pack Pop */
 typedef struct {
-    /* resource pack pop data */
+    uint8_t _reserved;  /* resource pack pop data (unsupported) */
 } ResourcePackPopPacket;
 
 /* Configuration Clientbound: 0x0D Resource Pack Push */
 typedef struct {
-    /* resource pack push data */
+    uint8_t _reserved;  /* resource pack push data (unsupported) */
 } ResourcePackPushPacket;
 
 /* Configuration Clientbound: 0x0E Server Links */
 typedef struct {
-    /* server links data */
+    uint8_t _reserved;  /* server links data (unsupported) */
 } ServerLinksPacket;
 
 /* Configuration Clientbound: 0x0F Custom Click Action */
 typedef struct {
-    /* custom click action data */
+    uint8_t _reserved;  /* custom click action data (unsupported) */
 } CustomClickActionPacket;
 
 /* Configuration Clientbound: 0x10 Custom Report Details */
 typedef struct {
-    /* custom report details data */
+    uint8_t _reserved;  /* custom report details data (unsupported) */
 } CustomReportDetailsPacket;
 
 /* Configuration Clientbound: 0x11 Show Dialog */
 typedef struct {
-    /* show dialog data */
+    uint8_t _reserved;  /* show dialog data (unsupported) */
 } ShowDialogPacket;
 
 /* Configuration Clientbound: 0x12 Clear Dialog */
 typedef struct {
-    /* clear dialog data */
+    uint8_t _reserved;  /* clear dialog data (unsupported) */
 } ClearDialogPacket;
 
 /* Configuration Clientbound: 0x13 Update Tags */
 typedef struct {
-    /* update tags data */
+    uint8_t _reserved;  /* update tags data (unsupported) */
 } UpdateTagsPacket;
 
 /* Configuration Clientbound: 0x14 Disconnect */
@@ -380,7 +380,7 @@ typedef struct {
 
 /* Play Clientbound: 0x30 Player Info */
 typedef struct {
-    /* player info array */
+    uint8_t _reserved;  /* player info array (unsupported) */
 } PlayerInfoPacket;
 
 /* Play Serverbound: 0x00 Confirm Teleportation */

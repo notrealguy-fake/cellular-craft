@@ -626,15 +626,6 @@ int protocol_26_3_encode_config_pong(ByteBuf *buf, const ConfigPongPacket *pkt) 
     return 0;
 }
 
-int protocol_26_3_encode_login_start(ByteBuf *buf, const LoginStartPacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    
-    if (write_varint(buf, 0x00) != 0) return -1;
-    if (write_string255(buf, &pkt->username) != 0) return -1;
-    if (write_uuid(buf, pkt->uuid) != 0) return -1;
-    return 0;
-}
-
 int protocol_26_3_encode_confirm_teleportation(ByteBuf *buf, const ConfirmTeleportationPacket *pkt) {
     if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
     if (write_varint(buf, 0x00) != 0) return -1;
@@ -712,21 +703,6 @@ int protocol_26_3_encode_held_item_change(ByteBuf *buf, const HeldItemChangePack
     return 0;
 }
 
-int protocol_26_3_encode_confirm_teleportation(ByteBuf *buf, const ConfirmTeleportationPacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    if (write_varint(buf, 0x00) != 0) return -1;
-    if (write_varint(buf, pkt->teleport_id) != 0) return -1;
-    return 0;
-}
-
-int protocol_26_3_encode_attack(ByteBuf *buf, const AttackPacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    if (write_varint(buf, 0x01) != 0) return -1;
-    if (write_varint(buf, pkt->entity_id) != 0) return -1;
-    if (write_varint(buf, pkt->hand) != 0) return -1;
-    return 0;
-}
-
 int protocol_26_3_encode_chat_command(ByteBuf *buf, const ChatCommandPacket *pkt) {
     if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
     if (write_varint(buf, 0x04) != 0) return -1;
@@ -771,51 +747,6 @@ int protocol_26_3_encode_client_status(ByteBuf *buf, const ClientStatusPacket *p
     if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
     if (write_varint(buf, 0x08) != 0) return -1;
     if (write_varint(buf, pkt->action_id) != 0) return -1;
-    return 0;
-}
-
-int protocol_26_3_encode_player_action(ByteBuf *buf, const PlayerActionPacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    if (write_varint(buf, 0x14) != 0) return -1;
-    if (write_varint(buf, pkt->status) != 0) return -1;
-    if (write_position(buf, &pkt->position) != 0) return -1;
-    if (!bytebuf_write_u8(buf, pkt->face)) return -1;
-    if (write_varint(buf, pkt->sequence) != 0) return -1;
-    return 0;
-}
-
-int protocol_26_3_encode_player_block_placement(ByteBuf *buf, const PlayerBlockPlacementPacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    if (write_varint(buf, 0x15) != 0) return -1;
-    if (write_varint(buf, pkt->hand) != 0) return -1;
-    if (write_position(buf, &pkt->position) != 0) return -1;
-    if (!bytebuf_write_u8(buf, pkt->face)) return -1;
-    if (!bytebuf_write_float(buf, pkt->cursor_x)) return -1;
-    if (!bytebuf_write_float(buf, pkt->cursor_y)) return -1;
-    if (!bytebuf_write_float(buf, pkt->cursor_z)) return -1;
-    if (write_varint(buf, pkt->sequence) != 0) return -1;
-    return 0;
-}
-
-int protocol_26_3_encode_held_item_change(ByteBuf *buf, const HeldItemChangePacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    if (write_varint(buf, 0x16) != 0) return -1;
-    if (!bytebuf_write_i16(buf, pkt->slot)) return -1;
-    return 0;
-}
-
-int protocol_26_3_encode_confirm_teleportation(ByteBuf *buf, const ConfirmTeleportationPacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    if (write_varint(buf, 0x00) != 0) return -1;
-    if (write_varint(buf, pkt->teleport_id) != 0) return -1;
-    return 0;
-}
-
-int protocol_26_3_encode_attack(ByteBuf *buf, const AttackPacket *pkt) {
-    if (!buf || !pkt) return PROTOCOL_26_3_EINVAL;
-    if (write_varint(buf, 0x01) != 0) return -1;
-    if (write_varint(buf, pkt->entity_id) != 0) return -1;
-    if (write_varint(buf, pkt->hand) != 0) return -1;
     return 0;
 }
 
@@ -994,24 +925,6 @@ static int decode_synchronize_player_position(ByteBuf *buf, void **out_pkt) {
     return 0;
 }
 
-static int decode_chat_message(ByteBuf *buf, void **out_pkt) {
-    ChatMessagePacket *pkt = calloc(1, sizeof(ChatMessagePacket));
-    if (!pkt) return -1;
-    if (read_string32767(buf, &pkt->json_content) != 0) { free(pkt); return -1; }
-    if (!bytebuf_read_i8(buf, &pkt->position)) { free(pkt); return -1; }
-    if (read_uuid_safe(buf, &pkt->sender) != 0) { free(pkt); return -1; }
-    *out_pkt = pkt;
-    return 0;
-}
-
-static int decode_play_disconnect(ByteBuf *buf, void **out_pkt) {
-    PlayDisconnectPacket *pkt = calloc(1, sizeof(PlayDisconnectPacket));
-    if (!pkt) return -1;
-    if (read_string32767(buf, &pkt->reason) != 0) { free(pkt); return -1; }
-    *out_pkt = pkt;
-    return 0;
-}
-
 /* ------------------------------------------------------------------------- */
 /* Decoder Dispatch Table                                                    */
 /* ------------------------------------------------------------------------- */
@@ -1037,8 +950,6 @@ static const DecoderEntry DECODERS[] = {
     { CONN_PLAY, 0x0E, decode_chat_message },
     { CONN_PLAY, 0x1A, decode_play_disconnect },
     { CONN_PLAY, 0x31, decode_synchronize_player_position },
-    { CONN_PLAY, 0x0E, decode_chat_message },
-    { CONN_PLAY, 0x1A, decode_play_disconnect },
     /* Add more decoders as needed */
 };
 
@@ -1081,15 +992,6 @@ int protocol_26_3_skip_unknown_packet(ByteBuf *buf, ConnState state, int32_t pac
 /* ------------------------------------------------------------------------- */
 /* Offline UUID from AccountStore                                            */
 /* ------------------------------------------------------------------------- */
-
-int protocol_26_3_get_offline_uuid_from_store(AccountStore *store, UUID out_uuid) {
-    if (!store || !out_uuid) return -1;
-    
-    Account active;
-    if (account_store_get_active(store, &active) != 0) return -1;
-    
-    return protocol_26_3_compute_offline_uuid(active.username, out_uuid);
-}
 
 /* ------------------------------------------------------------------------- */
 /* Login Start with Offline UUID Integration                                 */

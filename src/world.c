@@ -350,6 +350,12 @@ int world_set_block_pos(World* world, const BlockPos* pos, BlockID block)
     return world_set_block(world, pos->x, pos->y, pos->z, block);
 }
 
+int32_t world_get_build_height(const World* world)
+{
+    if (!world) return CHUNK_SIZE_Y;
+    return world->config.build_height;
+}
+
 /* ------------------------------------------------------------------------- */
 /* Light Access                                                              */
 /* ------------------------------------------------------------------------- */

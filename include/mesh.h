@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <glad/gl.h>
 #include "world.h"
 #include "math3d.h"
 

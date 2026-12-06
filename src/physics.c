@@ -50,7 +50,7 @@ const PhysicsConfig PHYSICS_DEFAULT_CONFIG = {
 static bool is_solid_block(const World* world, int32_t x, int32_t y, int32_t z)
 {
     if (!world) return true;
-    if (y < 0 || y >= (int32_t)world->config.build_height) return true;
+    if (y < 0 || y >= world_get_build_height(world)) return true;
     
     BlockID bid = world_get_block(world, x, y, z);
     if (bid == BLOCK_AIR) return false;
@@ -151,41 +151,6 @@ void physics_reset(PhysicsState* state, Vec3 spawn_pos)
     state->half_width = state->config.player_width;
     state->height = state->config.player_height;
     state->eye_height = state->config.player_eye_height;
-}
-
-/* ------------------------------------------------------------------------- */
-/* Input Helpers                                                             */
-/* ------------------------------------------------------------------------- */
-
-static inline void physics_set_move_input(PhysicsState* state, float forward, float right)
-{
-    if (state) {
-        state->move_input.x = right;
-        state->move_input.z = forward;
-    }
-}
-
-static inline void physics_jump(PhysicsState* state)
-{
-    if (state) {
-        state->jump_pressed = true;
-        state->jump_pressed_this_frame = true;
-    }
-}
-
-static inline void physics_set_sprinting(PhysicsState* state, bool sprinting)
-{
-    if (state) state->sprinting = sprinting;
-}
-
-static inline void physics_set_flying(PhysicsState* state, bool flying)
-{
-    if (state) state->flying = flying;
-}
-
-static inline void physics_set_sneaking(PhysicsState* state, bool sneaking)
-{
-    if (state) state->sneaking = sneaking;
 }
 
 /* ------------------------------------------------------------------------- */

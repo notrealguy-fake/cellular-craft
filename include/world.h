@@ -4,7 +4,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <glad/gl.h>
 #include "math3d.h"
+#include "protocol_26_3.h"  /* String255 */
 
 #ifdef __cplusplus
 extern "C" {
@@ -110,12 +112,15 @@ typedef uint8_t LightLevel;
 #define BLOCK_SNOW 80
 #define BLOCK_CACTUS 81
 #define BLOCK_CLAY 82
+#define BLOCK_SUGAR_CANE 83
 #define BLOCK_JUKEBOX 84
 #define BLOCK_FENCE 85
 #define BLOCK_PUMPKIN 86
 #define BLOCK_NETHERRACK 87
 #define BLOCK_SOUL_SAND 88
 #define BLOCK_GLOWSTONE 89
+#define BLOCK_VINE 106
+#define BLOCK_FLOWER 110
 #define BLOCK_NETHER_PORTAL 90
 #define BLOCK_JACK_O_LANTERN 91
 #define BLOCK_CAKE 92
@@ -318,6 +323,14 @@ int world_set_block(World* world, int32_t x, int32_t y, int32_t z, BlockID block
  * @brief Set block at world position (BlockPos).
  */
 int world_set_block_pos(World* world, const BlockPos* pos, BlockID block);
+
+/**
+ * @brief Get world build height.
+ *
+ * @param world World context.
+ * @return Build height in blocks (default 256).
+ */
+int32_t world_get_build_height(const World* world);
 
 /**
  * @brief Get light level at position.

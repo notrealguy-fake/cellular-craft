@@ -21,13 +21,8 @@
     #define NET_EALREADY WSAEALREADY
     #define NET_EISCONN WSAEISCONN
     #define NET_ENOTCONN WSAENOTCONN
-    #define NET_ECONNREFUSED WSAECONNREFUSED
-    #define NET_ETIMEDOUT WSAETIMEDOUT
-    #define NET_EHOSTUNREACH WSAEHOSTUNREACH
-    #define NET_ENETUNREACH WSAENETUNREACH
-    #define NET_EADDRINUSE WSAEADDRINUSE
     #define NET_ECONNRESET WSAECONNRESET
-    #define NET_EPIPE WSAECONNRESET
+    #define NET_EINTR WSAEINTR
     #define NET_EINVAL WSAEINVAL
     #define NET_ENOMEM WSAENOBUFS
     #define NET_EAGAIN WSAEWOULDBLOCK
@@ -123,8 +118,7 @@ static int net_socket_map_error(int platform_error)
 {
     switch (platform_error) {
         case 0: return NET_SOCKET_OK;
-        case NET_EWOULDBLOCK:
-        case NET_EAGAIN: return NET_SOCKET_EAGAIN;
+        case NET_EWOULDBLOCK: return NET_SOCKET_EAGAIN;
         case NET_EINPROGRESS: return NET_SOCKET_EINPROGRESS;
         case NET_EALREADY: return NET_SOCKET_EALREADY;
         case NET_EISCONN: return NET_SOCKET_EISCONN;
@@ -135,7 +129,6 @@ static int net_socket_map_error(int platform_error)
         case NET_ENETUNREACH: return NET_SOCKET_ENETUNREACH;
         case NET_EADDRINUSE: return NET_SOCKET_EADDRINUSE;
         case NET_ECONNRESET: return NET_SOCKET_ECONNRESET;
-        case NET_EPIPE: return NET_SOCKET_EPIPE;
         case NET_EINVAL: return NET_SOCKET_EINVAL;
         case NET_ENOMEM: return NET_SOCKET_ENOMEM;
         default: return NET_SOCKET_ERROR;

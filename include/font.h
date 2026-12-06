@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <glad/gl.h>
 #include "math3d.h"
+#include "protocol_26_3.h"  /* String255 */
 
 #ifdef __cplusplus
 extern "C" {

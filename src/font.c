@@ -288,8 +288,8 @@ static void font_generate_atlas(FontContext* font) {
 
     glGenTextures(1, &font->atlas_texture);
     glBindTexture(GL_TEXTURE_2D, font->atlas_texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, FONT_TEXTURE_WIDTH, FONT_TEXTURE_HEIGHT, 0,
-                 GL_RED, GL_UNSIGNED_BYTE, atlas_data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA8, FONT_TEXTURE_WIDTH, FONT_TEXTURE_HEIGHT, 0,
+                 GL_ALPHA, GL_UNSIGNED_BYTE, atlas_data);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -324,25 +324,61 @@ static float font_get_glyph_advance(const FontContext* font, char c, bool bold) 
     return adv * font->scale;
 }
 
-static float font_get_text_width_internal(const FontContext* font, const char* text, bool apply_format) {
-    float width = 0.0f;
+static int font_format_apply(FontFormat* fmt, char code) {
+    if (code >= '0' && code <= '9') {
+        fmt->color = MC_COLORS[code - '0'];
+    } else if (code >= 'a' && code <= 'f') {
+        fmt->color = MC_COLORS[code - 'a' + 10];
+    } else if (code == 'r') {
+        *fmt = (FontFormat){
+            .color = {1.0f, 1.0f, 1.0f, 1.0f},
+            .shadow = true
+        };
+    } else if (code == 'l') {
+        fmt->bold = true;
+    } else if (code == 'o') {
+        fmt->italic = true;
+    } else if (code == 'n') {
+        fmt->underline = true;
+    } else if (code == 'm') {
+        fmt->strikethrough = true;
+    } else if (code == 'k') {
+        fmt->obfuscated = true;
+    } else {
+        return -1;
+    }
+    return 0;
+}
+
+/* Advance past a formatting code, if one starts at p.  Returns the number of
+ * bytes consumed and writes the format character to *out_code, or 0. */
+static int font_scan_format(const char* p, char* out_code) {
+    unsigned char c0 = (unsigned char)p[0];
+    if (c0 == 0xA7 && p[1] != '\0') {          /* § in Latin-1 / raw byte */
+        *out_code = p[1];
+        return 2;
+    }
+    if (c0 == 0xC2 && (unsigned char)p[1] == 0xA7 && p[2] != '\0') {
+        *out_code = p[2];                      /* § as UTF-8 (C2 A7) */
+        return 3;
+    }
+    return 0;
+}
+
+static float font_get_text_width_internal(const FontContext* font, const char* text) {
     FontFormat fmt = font->current_format;
-    bool bold = fmt.bold;
-    bool italic = fmt.italic;
-    
+    float width = 0.0f;
+
     for (const char* p = text; *p; p++) {
-        char c = *p;
-        if (apply_format && c == 0xC2) { /* UTF-8 § prefix (0xC2A7) */
-            /* Skip next byte and apply format - simplified */
-            p++;
+        char code;
+        int skip = font_scan_format(p, &code);
+        if (skip > 0) {
+            font_format_apply(&fmt, code);
+            p += skip - 1;
             continue;
         }
-        if (c == 0xA7) { /* § character */
-            p++;
-            if (*p) font_apply_format_code((FontContext*)font, *p);
-            continue;
-        }
-        float adv = font_get_glyph_advance(font, c, fmt.bold);
+
+        float adv = font_get_glyph_advance(font, *p, fmt.bold);
         if (fmt.italic) adv *= (1.0f + ITALIC_SHEAR);
         width += adv;
     }
@@ -406,41 +442,13 @@ void font_reset_format(FontContext* font) {
     if (!font) return;
     font->current_format = (FontFormat){
         .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
+        .shadow = true
     };
 }
 
 int font_apply_format_code(FontContext* font, char code) {
     if (!font) return -1;
-    
-    FontFormat* fmt = &font->current_format;
-    
-    /* Color codes 0-9, a-f */
-    if (code >= '0' && code <= '9') {
-        fmt->color = MC_COLORS[code - '0'];
-    } else if (code >= 'a' && code <= 'f') {
-        fmt->color = MC_COLORS[code - 'a' + 10];
-    } else if (code == 'r') { /* Reset */
-        font_reset_format(font);
-    } else if (code == 'l') { /* Bold */
-        fmt->bold = true;
-    } else if (code == 'o') { /* Italic */
-        fmt->italic = true;
-    } else if (code == 'n') { /* Underline */
-        fmt->underline = true;
-    } else if (code == 'm') { /* Strikethrough */
-        fmt->strikethrough = true;
-    } else if (code == 'k') { /* Obfuscated */
-        fmt->obfuscated = true;
-    } else {
-        return -1; /* Unknown code */
-    }
-    return 0;
+    return font_format_apply(&font->current_format, code);
 }
 
 FontFormat font_get_format(const FontContext* font) {
@@ -449,11 +457,7 @@ FontFormat font_get_format(const FontContext* font) {
 
 float font_measure_text(const FontContext* font, const char* text) {
     if (!font || !text) return 0.0f;
-    return font_get_text_width_internal(font, text, true);
-}
-
-FontFormat font_get_format(const FontContext* font) {
-    return font ? font->current_format : (FontFormat){0};
+    return font_get_text_width_internal(font, text);
 }
 
 float font_render_text(FontContext* font, const char* text, float x, float y, float max_width) {
@@ -472,14 +476,15 @@ float font_render_text(FontContext* font, const char* text, float x, float y, fl
     
     for (const char* p = text; *p; p++) {
         char c = *p;
-        if (c == 0xC2) { /* UTF-8 § (0xC2A7) - skip next byte */
-            p++;
-            continue;
-        }
-        if (c == 0xA7) { /* § character */
-            p++;
-            if (*p) font_apply_format_code((FontContext*)font, *p);
-            continue;
+        {
+            char code;
+            int skip = font_scan_format(p, &code);
+            if (skip > 0) {
+                font_format_apply(&fmt, code);
+                glColor4f(fmt.color.x, fmt.color.y, fmt.color.z, fmt.color.w);
+                p += skip - 1;
+                continue;
+            }
         }
         
         if (c < FONT_FIRST_GLYPH || c > FONT_LAST_GLYPH) {
@@ -509,7 +514,7 @@ float font_render_text(FontContext* font, const char* text, float x, float y, fl
         
         /* Apply italic shear */
         float shear = 0.0f;
-        if (font->current_format.italic) {
+        if (fmt.italic) {
             shear = ITALIC_SHEAR * FONT_GLYPH_SIZE * font->scale;
         }
         
@@ -521,7 +526,7 @@ float font_render_text(FontContext* font, const char* text, float x, float y, fl
         glEnd();
         
         /* Bold: render again offset by 1 pixel */
-        if (font->current_format.bold) {
+        if (fmt.bold) {
             glBegin(GL_QUADS);
             glTexCoord2f(u0, v1); glVertex2f(gx + font->scale, gy + gh);
             glTexCoord2f(u1, v1); glVertex2f(gx + gw + shear + font->scale, gy + gh);
@@ -531,7 +536,7 @@ float font_render_text(FontContext* font, const char* text, float x, float y, fl
         }
         
         /* Underline */
-        if (font->current_format.underline) {
+        if (fmt.underline) {
             glBegin(GL_LINES);
             glVertex2f(cur_x, cur_y - 1);
             glVertex2f(cur_x + adv, cur_y - 1);
@@ -539,7 +544,7 @@ float font_render_text(FontContext* font, const char* text, float x, float y, fl
         }
         
         /* Strikethrough */
-        if (font->current_format.strikethrough) {
+        if (fmt.strikethrough) {
             glBegin(GL_LINES);
             glVertex2f(cur_x, cur_y + FONT_GLYPH_SIZE * font->scale / 2);
             glVertex2f(cur_x + adv, cur_y + FONT_GLYPH_SIZE * font->scale / 2);
@@ -552,6 +557,7 @@ float font_render_text(FontContext* font, const char* text, float x, float y, fl
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
     
+    font->current_format = fmt;
     return cur_x - x;
 }
 
@@ -577,417 +583,48 @@ float font_render_text_with_shadow(FontContext* font, const char* text, float x,
 /* Text wrapping implementation */
 int font_wrap_text(const FontContext* font, const char* text, float max_width, String255* out_lines, int max_lines) {
     if (!font || !text || !out_lines || max_lines <= 0) return -1;
-    
+    if (max_width <= 0.0f) max_width = 1.0e9f;
+
     int line_count = 0;
-    const char* line_start = text;
-    const char* last_break = text;
-    float line_width = 0.0f;
-    
-    for (const char* p = text; *p; p++) {
-        char c = *p;
-        if (c == 0xC2) { p++; continue; } /* Skip UTF-8 § prefix */
-        if (c == 0xA7) { p++; continue; } /* Skip format code */
-        
-        float adv = font_get_glyph_advance((FontContext*)font, c, false);
-        if (line_width + adv > max_width) {
-            if (p == text) { /* Single char too wide */
-                last_break = p + 1;
-            }
-            
-            if (last_break > text) {
-                size_t len = last_break - text;
-                if (len >= 255) len = 254;
-                memcpy(out_lines[line_count].data, text, len);
-                out_lines[line_count].data[len] = '\0';
-                out_lines[line_count].len = (uint16_t)len;
-                line_count++;
-                if (line_count >= max_lines) return line_count;
-                
-                text = last_break;
-                p = last_break - 1;
-                line_width = 0;
-                last_break = text;
-                continue;
-            }
+    const char* p = text;
+
+    while (*p && line_count < max_lines) {
+        const char* line_start = p;
+        const char* last_space = NULL;
+        const char* q = p;
+        float width = 0.0f;
+
+        while (*q) {
+            char code;
+            int skip = font_scan_format(q, &code);
+            if (skip > 0) { q += skip; continue; }
+
+            float adv = font_get_glyph_advance(font, *q, false);
+            if (width + adv > max_width && q > line_start) break;
+
+            if (*q == ' ') last_space = q;
+            width += adv;
+            q++;
         }
-        
-        if (c == ' ') last_break = p + 1;
-        float adv = font_get_glyph_advance((FontContext*)font, c, false);
-        line_width += adv;
-    }
-    
-    /* Last line */
-    if (text < text + strlen(text)) {
-        size_t len = strlen(text);
-        if (len >= 255) len = 254;
-        memcpy(out_lines[line_count].data, text, len);
+
+        const char* line_end = q;
+        if (*q && last_space && last_space >= line_start) {
+            line_end = last_space + 1;
+        }
+        if (line_end == line_start) line_end = q + 1;  /* always consume one char */
+
+        size_t len = (size_t)(line_end - line_start);
+        if (len > 254) len = 254;
+        memcpy(out_lines[line_count].data, line_start, len);
         out_lines[line_count].data[len] = '\0';
         out_lines[line_count].len = (uint16_t)len;
         line_count++;
+
+        p = line_end;
+        while (*p == ' ') p++;
     }
-    
+
     return line_count;
 }
 
 /* ------------------------------------------------------------------------- */
-/* Format code parsing (public API)                                          */
-/* ------------------------------------------------------------------------- */
-
-int font_apply_format_code(FontContext* font, char code) {
-    if (!font) return -1;
-    
-    FontFormat* fmt = &font->current_format;
-    
-    if (code >= '0' && code <= '9') {
-        fmt->color = MC_COLORS[code - '0'];
-    } else if (code >= 'a' && code <= 'f') {
-        fmt->color = MC_COLORS[code - 'a' + 10];
-    } else if (code == 'r') {
-        font_reset_format(font);
-    } else if (code == 'l') {
-        fmt->bold = true;
-    } else if (code == 'o') {
-        fmt->italic = true;
-    } else if (code == 'n') {
-        fmt->underline = true;
-    } else if (code == 'm') {
-        fmt->strikethrough = true;
-    } else if (code == 'k') {
-        fmt->obfuscated = true;
-    } else {
-        return -1;
-    }
-    return 0;
-}
-
-void font_reset_format(FontContext* font) {
-    if (!font) return;
-    font->current_format = (FontFormat){
-        .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
-    };
-}
-
-void font_set_scale(FontContext* font, float scale) {
-    if (!font) return;
-    font->scale = scale;
-    font->shadow_offset = (int)(SHADOW_OFFSET * scale);
-}
-
-void font_set_shadow(FontContext* font, bool enabled) {
-    if (font) font->current_format.shadow = enabled;
-}
-
-void font_set_shadow_color(FontContext* font, Vec4 color) {
-    if (font) font->shadow_color = color;
-}
-
-void font_reset_format(FontContext* font) {
-    if (!font) return;
-    font->current_format = (FontFormat){
-        .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
-    };
-}
-
-FontFormat font_get_format(const FontContext* font) {
-    return font ? font->current_format : (FontFormat){0};
-}
-
-void font_set_scale(FontContext* font, float scale) {
-    if (!font) return;
-    font->scale = scale;
-    font->shadow_offset = (int)(SHADOW_OFFSET * scale);
-}
-
-void font_set_shadow(FontContext* font, bool enabled) {
-    if (font) font->current_format.shadow = enabled;
-}
-
-void font_set_shadow_color(FontContext* font, Vec4 color) {
-    if (font) font->shadow_color = color;
-}
-
-void font_reset_format(FontContext* font) {
-    if (!font) return;
-    font->current_format = (FontFormat){
-        .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
-    };
-}
-
-float font_measure_text(const FontContext* font, const char* text) {
-    if (!font || !text) return 0.0f;
-    return font_get_text_width_internal(font, text, true);
-}
-
-FontFormat font_get_format(const FontContext* font) {
-    return font ? font->current_format : (FontFormat){0};
-}
-
-void font_set_scale(FontContext* font, float scale) {
-    if (!font) return;
-    font->scale = scale;
-    font->shadow_offset = (int)(SHADOW_OFFSET * scale);
-}
-
-void font_set_shadow(FontContext* font, bool enabled) {
-    if (font) font->current_format.shadow = enabled;
-}
-
-void font_set_shadow_color(FontContext* font, Vec4 color) {
-    if (font) font->shadow_color = color;
-}
-
-void font_reset_format(FontContext* font) {
-    if (!font) return;
-    font->current_format = (FontFormat){
-        .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
-    };
-}
-
-float font_measure_text(const FontContext* font, const char* text) {
-    if (!font || !text) return 0.0f;
-    return font_get_text_width_internal(font, text, true);
-}
-
-FontFormat font_get_format(const FontContext* font) {
-    return font ? font->current_format : (FontFormat){0};
-}
-
-void font_set_scale(FontContext* font, float scale) {
-    if (!font) return;
-    font->scale = scale;
-    font->shadow_offset = (int)(SHADOW_OFFSET * scale);
-}
-
-void font_set_shadow(FontContext* font, bool enabled) {
-    if (font) font->current_format.shadow = enabled;
-}
-
-void font_set_shadow_color(FontContext* font, Vec4 color) {
-    if (font) font->shadow_color = color;
-}
-
-void font_reset_format(FontContext* font) {
-    if (!font) return;
-    font->current_format = (FontFormat){
-        .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
-    };
-}
-
-float font_measure_text(const FontContext* font, const char* text) {
-    if (!font || !text) return 0.0f;
-    return font_get_text_width_internal(font, text, true);
-}
-
-FontFormat font_get_format(const FontContext* font) {
-    return font ? font->current_format : (FontFormat){0};
-}
-
-void font_set_scale(FontContext* font, float scale) {
-    if (!font) return;
-    font->scale = scale;
-    font->shadow_offset = (int)(SHADOW_OFFSET * scale);
-}
-
-void font_set_shadow(FontContext* font, bool enabled) {
-    if (font) font->current_format.shadow = enabled;
-}
-
-void font_set_shadow_color(FontContext* font, Vec4 color) {
-    if (font) font->shadow_color = color;
-}
-
-void font_reset_format(FontContext* font) {
-    if (!font) return;
-    font->current_format = (FontFormat){
-        .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
-    };
-}
-
-float font_measure_text(const FontContext* font, const char* text) {
-    if (!font || !text) return 0.0f;
-    return font_get_text_width_internal(font, text, true);
-}
-
-FontFormat font_get_format(const FontContext* font) {
-    return font ? font->current_format : (FontFormat){0};
-}
-
-void font_set_scale(FontContext* font, float scale) {
-    if (!font) return;
-    font->scale = scale;
-    font->shadow_offset = (int)(SHADOW_OFFSET * scale);
-}
-
-void font_set_shadow(FontContext* font, bool enabled) {
-    if (font) font->current_format.shadow = enabled;
-}
-
-void font_set_shadow_color(FontContext* font, Vec4 color) {
-    if (font) font->shadow_color = color;
-}
-
-void font_reset_format(FontContext* font) {
-    if (!font) return;
-    font->current_format = (FontFormat){
-        .color = {1.0f, 1.0f, 1.0f, 1.0f},
-        .bold = false,
-        .italic = false,
-        .underline = false,
-        .strikethrough = false,
-        .shadow = true,
-        .obfuscated = false
-    };
-}
-
-float font_measure_text(const FontContext* font, const char* text) {
-    if (!font || !text) return 0.0f;
-    return font_get_text_width_internal(font, text, true);
-}
-
-/* ------------------------------------------------------------------------- */
-/* Text layout helpers                                                       */
-/* ------------------------------------------------------------------------- */
-
-int font_wrap_text(const FontContext* font, const char* text, float max_width, String255* out_lines, int max_lines) {
-    if (!font || !text || !out_lines || max_lines <= 0) return -1;
-    
-    int line_count = 0;
-    const char* line_start = text;
-    const char* last_break = text;
-    float line_width = 0.0f;
-    
-    for (const char* p = text; *p; p++) {
-        char c = *p;
-        if (c == 0xC2) { p++; continue; } /* Skip UTF-8 § prefix */
-        if (c == 0xA7) { p++; continue; } /* Skip format code */
-        
-        float adv = font_get_glyph_advance((FontContext*)font, c, false);
-        if (line_width + adv > max_width) {
-            if (p == text) { /* Single char too wide */
-                last_break = p + 1;
-            }
-            
-            if (last_break > text) {
-                size_t len = last_break - text;
-                if (len >= 255) len = 254;
-                memcpy(out_lines[line_count].data, text, len);
-                out_lines[line_count].data[len] = '\0';
-                out_lines[line_count].len = (uint16_t)len;
-                line_count++;
-                if (line_count >= max_lines) return line_count;
-                
-                text = last_break;
-                p = last_break - 1;
-                line_width = 0;
-                last_break = text;
-                continue;
-            }
-        }
-        
-        if (c == ' ') last_break = p + 1;
-        float adv = font_get_glyph_advance((FontContext*)font, c, false);
-        line_width += adv;
-    }
-    
-    /* Last line */
-    if (text < text + strlen(text)) {
-        size_t len = strlen(text);
-        if (len >= 255) len = 254;
-        memcpy(out_lines[line_count].data, text, len);
-        out_lines[line_count].data[len] = '\0';
-        out_lines[line_count].len = (uint16_t)len;
-        line_count++;
-    }
-    
-    return line_count;
-}
-
-int font_wrap_text(const FontContext* font, const char* text, float max_width, String255* out_lines, int max_lines) {
-    if (!font || !text || !out_lines || max_lines <= 0) return -1;
-    
-    int line_count = 0;
-    const char* line_start = text;
-    const char* last_break = text;
-    float line_width = 0.0f;
-    
-    for (const char* p = text; *p; p++) {
-        char c = *p;
-        if (c == 0xC2) { p++; continue; } /* Skip UTF-8 § prefix */
-        if (c == 0xA7) { p++; continue; } /* Skip format code */
-        
-        float adv = font_get_glyph_advance((FontContext*)font, c, false);
-        if (line_width + adv > max_width) {
-            if (p == text) { /* Single char too wide */
-                last_break = p + 1;
-            }
-            
-            if (last_break > text) {
-                size_t len = last_break - text;
-                if (len >= 255) len = 254;
-                memcpy(out_lines[line_count].data, text, len);
-                out_lines[line_count].data[len] = '\0';
-                out_lines[line_count].len = (uint16_t)len;
-                line_count++;
-                if (line_count >= max_lines) return line_count;
-                
-                text = last_break;
-                p = last_break - 1;
-                line_width = 0;
-                last_break = text;
-                continue;
-            }
-        }
-        
-        if (c == ' ') last_break = p + 1;
-        float adv = font_get_glyph_advance((FontContext*)font, c, false);
-        line_width += adv;
-    }
-    
-    /* Last line */
-    if (text < text + strlen(text)) {
-        size_t len = strlen(text);
-        if (len >= 255) len = 254;
-        memcpy(out_lines[line_count].data, text, len);
-        out_lines[line_count].data[len] = '\0';
-        out_lines[line_count].len = (uint16_t)len;
-        line_count++;
-    }
-    
-    return line_count;
-}

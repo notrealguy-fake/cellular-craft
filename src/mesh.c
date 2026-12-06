@@ -62,7 +62,8 @@ const Vec3 FACE_VERTS[FACE_COUNT][4] = {
 
 /* Face AO corners for each vertex of each face */
 /* Each vertex checks 3 neighboring voxels: side1, side2, corner */
-const int FACE_AO_CORNERS[FACE_COUNT][4][3] = {
+/* Each of the 3 voxels has 3 coordinates (dx, dy, dz) = 9 ints per vertex */
+const int FACE_AO_CORNERS[FACE_COUNT][4][9] = {
     /* DOWN (-Y) - vertex order: (0,0,0), (1,0,0), (1,0,1), (0,0,1) */
     {{0,-1,0,  -1,-1,0,  -1,-1,0},  /* v0: sideX, sideZ, corner */
      {1,-1,0,  0,-1,0,  0,-1,0},   /* v1: sideX, sideZ, corner */
@@ -295,7 +296,6 @@ int block_get_uv(BlockID block_id, BlockFace face,
         case BLOCK_OBSIDIAN: col = 7; row = 3; break;
         case BLOCK_TORCH: col = 0; row = 4; break;
         case BLOCK_CHEST: col = 1; row = 4; break;
-        case BLOCK_DIAMOND_BLOCK: col = 5; row = 3; break;
         case BLOCK_BOOKSHELF: col = 6; row = 4; break;
         case BLOCK_MOSSY_COBBLESTONE: col = 7; row = 4; break;
         default: col = 0; row = 0; break;

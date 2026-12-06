@@ -267,7 +267,7 @@ void ui_button_set_style(UIWidget* button, UIButtonStyle style) {
 
 UIWidget* ui_label_create(UIContext* ctx, const char* text, FontFormat format,
                            float x, float y, UIAlign align) {
-    UIWidget* lbl = ui_widget_create(UI_WIDGET_LABEL, NULL);
+    UIWidget* lbl = ui_widget_create(UI_WIDGET_LABEL, ctx);
     if (!lbl) return NULL;
     
     UILabelData* data = calloc(1, sizeof(UILabelData));
@@ -285,13 +285,13 @@ UIWidget* ui_label_create(UIContext* ctx, const char* text, FontFormat format,
     data->word_wrap = false;
     
     lbl->data = data;
-    lbl->x = 0;
-    lbl->y = 0;
+    lbl->x = x;
+    lbl->y = y;
     lbl->width = 0;  /* Auto-size */
     lbl->height = 0;
     lbl->align = align;
     
-    return ui_widget_add_to_root(NULL, lbl);  /* Will need context */
+    return lbl;
 }
 
 void ui_label_set_text(UIWidget* label, const char* text) {
@@ -345,7 +345,7 @@ UIWidget* ui_textbox_create(UIContext* ctx, float x, float y, float width, float
     tb->width = width > 0 ? width : 200.0f;
     tb->height = height > 0 ? height : UI_DEFAULT_TEXTBOX_HEIGHT;
     
-    return NULL;  /* Will need context to add to root */
+    return ui_widget_add_to_root(ctx, tb);
 }
 
 void ui_textbox_set_text(UIWidget* textbox, const char* text) {
@@ -414,7 +414,7 @@ UIWidget* ui_panel_create(UIContext* ctx, UIPanelStyle style, float x, float y,
     panel->width = width;
     panel->height = height;
     
-    return NULL;  /* Needs context */
+    return ui_widget_add_to_root(ctx, panel);
 }
 
 void ui_panel_set_style(UIWidget* panel, UIPanelStyle style) {
@@ -463,7 +463,7 @@ UIWidget* ui_slider_create(UIContext* ctx, float x, float y, float width, float 
     slider->width = width;
     slider->height = height > 0 ? height : 20.0f;
     
-    return NULL;  /* Needs context */
+    return ui_widget_add_to_root(ctx, slider);
 }
 
 void ui_slider_set_value(UIWidget* slider, float value) {
@@ -508,7 +508,7 @@ UIWidget* ui_checkbox_create(UIContext* ctx, const char* label, bool initial,
     cb->width = 20.0f;
     cb->height = 20.0f;
     
-    return NULL;  /* Needs context */
+    return ui_widget_add_to_root(ctx, cb);
 }
 
 void ui_checkbox_set_checked(UIWidget* checkbox, bool checked) {
@@ -519,15 +519,6 @@ void ui_checkbox_set_checked(UIWidget* checkbox, bool checked) {
 bool ui_checkbox_is_checked(const UIWidget* checkbox) {
     if (!checkbox || checkbox->type != UI_WIDGET_CHECKBOX || !checkbox->data) return false;
     return ((UICheckboxData*)checkbox->data)->checked;
-}
-
-/* ------------------------------------------------------------------------- */
-/* Panel (alias for ui_panel_create)                                          */
-/* ------------------------------------------------------------------------- */
-
-UIWidget* ui_panel_create(UIContext* ctx, UIPanelStyle style, float x, float y,
-                           float width, float height) {
-    return ui_panel_create(ctx, style, x, y, width, height);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -554,7 +545,7 @@ UIWidget* ui_scroll_panel_create(UIContext* ctx, float x, float y,
     sp->height = height;
     sp->flags |= UI_WIDGET_VISIBLE | UI_WIDGET_ENABLED;
     
-    return NULL;  /* Needs context */
+    return ui_widget_add_to_root(ctx, sp);
 }
 
 void ui_scroll_panel_add_child(UIWidget* panel, UIWidget* child) {
@@ -1400,24 +1391,6 @@ int ui_calculate_gui_scale(int width, int height) {
 /* Virtual to Screen Coordinates                                             */
 /* ------------------------------------------------------------------------- */
 
-static inline void ui_virtual_to_screen(const UIContext* ui, float vx, float vy,
-                                         int* out_x, int* out_y) {
-    float scale = ui_get_gui_scale(ui);
-    *out_x = (int)(vx * scale);
-    *out_y = (int)(vy * scale);
-}
-
-static inline void ui_screen_to_virtual(const UIContext* ui, int sx, int sy,
-                                         float* out_vx, float* out_vy) {
-    float scale = ui_get_gui_scale(ui);
-    *out_vx = sx / scale;
-    *out_vy = sy / scale;
-}
-
-static inline float ui_get_gui_scale(const UIContext* ui) {
-    return (float)ui->scale_config.gui_scale;
-}
-
 void ui_virtual_to_screen(const UIContext* ui, float vx, float vy, int* out_x, int* out_y) {
     if (!ui || !out_x || !out_y) return;
     float scale = ui_get_gui_scale(ui);
@@ -1434,75 +1407,6 @@ void ui_screen_to_virtual(const UIContext* ui, int sx, int sy, float* out_vx, fl
 
 float ui_get_gui_scale(const UIContext* ui) {
     return (float)ui->scale_config.gui_scale;
-}
-
-void ui_get_virtual_resolution(const UIContext* ui, float* out_width, float* out_height) {
-    if (!ui || !out_width || !out_height) return;
-    *out_width = 320.0f;
-    *out_height = 240.0f;
-}
-
-/* ------------------------------------------------------------------------- */
-/* Background Rendering                                                      */
-/* ------------------------------------------------------------------------- */
-
-void ui_render_background(const UIContext* ui) {
-    if (!ui) return;
-    
-    /* Render tiled dirt/deep slate background */
-    glEnable(GL_TEXTURE_2D);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    
-    glColor4f(0.3f, 0.22f, 0.15f, 1.0f);
-    
-    float tile_size = 16.0f;
-    float vw = 320.0f, vh = 240.0f;
-    
-    int tiles_x = (int)(vw / 16.0f) + 2;
-    int tiles_y = (int)(vh / 16.0f) + 2;
-    
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, 0);  /* Use solid color for now */
-    
-    glBegin(GL_QUADS);
-    glColor4f(0.3f, 0.22f, 0.15f, 1.0f);
-    glVertex2f(0, 0);
-    glVertex2f(vw, 0);
-    glVertex2f(vw, vh);
-    glVertex2f(0, vh);
-    glEnd();
-}
-
-void ui_render_panel_background(const UIContext* ui, const UIWidget* panel) {
-    if (!panel || panel->type != UI_WIDGET_PANEL || !panel->data) return;
-    
-    UIPanelData* data = (UIPanelData*)panel->data;
-    
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    
-    glColor4fv(&data->bg_color.x);
-    
-    float x = panel->x, y = panel->y, w = panel->width, h = panel->height;
-    
-    glBegin(GL_QUADS);
-    glVertex2f(x, y);
-    glVertex2f(x + w, y);
-    glVertex2f(x + w, y + h);
-    glVertex2f(x, y + h);
-    glEnd();
-    
-    if (data->border_width > 0) {
-        glLineWidth(data->border_width);
-        glColor4fv(&data->border_color.x);
-        glBegin(GL_LINE_LOOP);
-        glVertex2f(x, y);
-        glVertex2f(x + w, y);
-        glVertex2f(x + w, y + h);
-        glVertex2f(x, y + h);
-        glEnd();
-    }
 }
 
 /* ------------------------------------------------------------------------- */

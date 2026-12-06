@@ -7,9 +7,7 @@
 #include <stdio.h>
 #include <math.h>
 #include <stdarg.h>
-#include <time.h>
-
-/* Platform-specific OpenGL includes */
+#include <time.h>\n\n/* Platform-specific OpenGL includes */\n#include <GLFW/glfw3.h>
 #if defined(_WIN32)
     #include <windows.h>
     #include <glad/gl.h>
@@ -562,7 +560,7 @@ void screen_title_key_press(Screen* screen, int key, int mods) {
     if (!screen || !screen->data) return;
     (void)mods;
     
-    if (key == 256 /* GLFW_KEY_ESCAPE */) {
+    if (key == GLFW_KEY_ESCAPE) {
         /* Quit confirmation or just quit */
         exit(0);
     }
@@ -704,17 +702,17 @@ void screen_multiplayer_key_press(Screen* screen, int key, int mods) {
     if (!screen || !screen->data) return;
     MultiplayerScreenData* data = (MultiplayerScreenData*)screen->data;
     
-    if (key == 256 /* GLFW_KEY_ESCAPE */) {
+    if (key == GLFW_KEY_ESCAPE) {
         screen->next_screen = NULL;  /* Go back to title */
-    } else if (key == 265 /* GLFW_KEY_UP */) {
+    } else if (key == GLFW_KEY_UP) {
         if (data->selected_index > 0) data->selected_index--;
         if (data->selected_index < data->scroll_offset) data->scroll_offset = data->selected_index;
         data->list_scroll_target = data->selected_index * 22.0f;
-    } else if (key == 264 /* GLFW_KEY_DOWN */) {
+    } else if (key == GLFW_KEY_DOWN) {
         if (data->selected_index < data->server_count - 1) data->selected_index++;
         if (data->selected_index >= data->scroll_offset + 10) data->scroll_offset = data->selected_index - 9;
         data->list_scroll_target = data->selected_index * 22.0f;
-    } else if (key == 257 /* GLFW_KEY_ENTER */) {
+    } else if (key == GLFW_KEY_ENTER) {
         if (data->selected_index >= 0 && data->selected_index < data->server_count) {
             /* Join server */
         }
@@ -907,12 +905,6 @@ static void screen_connecting_render(Screen* screen, UIContext* ui, float dt) {
     ui_render(screen->ui);
 }
 
-static void screen_connecting_destroy(Screen* screen) {
-    if (!screen || !screen->data) return;
-    free(screen->data);
-    screen->data = NULL;
-}
-
 /* ========================================================================= */
 /* Disconnect Screen                                                         */
 /* ========================================================================= */
@@ -1009,14 +1001,6 @@ static void screen_disconnect_render(Screen* screen, UIContext* ui, float dt) {
     ui_render(screen->ui);
 }
 
-static void screen_disconnect_destroy(Screen* screen) {
-    if (!screen || !screen->data) return;
-    DisconnectScreenData* data = (DisconnectScreenData*)screen->data;
-    if (data->parsed_reason) json_text_parse_result_free(data->parsed_reason);
-    free(screen->data);
-    screen->data = NULL;
-}
-
 /* ========================================================================= */
 /* Account Manager Screen                                                    */
 /* ========================================================================= */
@@ -1100,263 +1084,6 @@ static void screen_account_manager_render(Screen* screen, UIContext* ui, float d
     }
     
     ui_render(ui);
-}
-
-static void screen_account_manager_destroy(Screen* screen) {
-    if (!screen || !screen->data) return;
-    free(screen->data);
-    screen->data = NULL;
-}
-
-/* ========================================================================= */
-/* Screen Factory & Management                                               */
-/* ========================================================================= */
-
-static const ScreenVTable TITLE_SCREEN_VTABLE = {
-    .init = screen_title_init,
-    .destroy = screen_title_destroy,
-    .update = screen_title_update,
-    .render = screen_title_render,
-    .on_enter = NULL,
-    .on_exit = NULL,
-    .key_press = screen_title_key_press,
-    .key_release = NULL,
-    .char_input = NULL,
-    .mouse_move = NULL,
-    .mouse_button = screen_title_mouse_button,
-    .scroll = NULL,
-};
-
-static const ScreenVTable MULTIPLAYER_SCREEN_VTABLE = {
-    .init = screen_multiplayer_init,
-    .destroy = screen_multiplayer_destroy,
-    .update = screen_multiplayer_update,
-    .render = screen_multiplayer_render,
-    .on_enter = NULL,
-    .on_exit = NULL,
-    .key_press = screen_multiplayer_key_press,
-    .key_release = NULL,
-    .char_input = NULL,
-    .mouse_move = NULL,
-    .mouse_button = screen_multiplayer_mouse_button,
-    .scroll = NULL,
-};
-
-static const ScreenVTable CONNECTING_SCREEN_VTABLE = {
-    .init = screen_connecting_init,
-    .destroy = screen_connecting_destroy,
-    .update = screen_connecting_update,
-    .render = screen_connecting_render,
-    .on_enter = NULL,
-    .on_exit = NULL,
-    .key_press = NULL,
-    .key_release = NULL,
-    .char_input = NULL,
-    .mouse_move = NULL,
-    .mouse_button = NULL,
-    .scroll = NULL,
-};
-
-static const ScreenVTable DISCONNECT_SCREEN_VTABLE = {
-    .init = screen_disconnect_init,
-    .destroy = screen_disconnect_destroy,
-    .update = screen_disconnect_update,
-    .render = screen_disconnect_render,
-    .on_enter = NULL,
-    .on_exit = NULL,
-    .key_press = NULL,
-    .key_release = NULL,
-    .char_input = NULL,
-    .mouse_move = NULL,
-    .mouse_button = NULL,
-    .scroll = NULL,
-};
-
-static const ScreenVTable ACCOUNT_MANAGER_VTABLE = {
-    .init = screen_account_manager_init,
-    .destroy = screen_account_manager_destroy,
-    .update = screen_account_manager_update,
-    .render = screen_account_manager_render,
-    .on_enter = NULL,
-    .on_exit = NULL,
-    .key_press = NULL,
-    .key_release = NULL,
-    .char_input = NULL,
-    .mouse_move = NULL,
-    .mouse_button = NULL,
-    .scroll = NULL,
-};
-
-static const ScreenVTable* SCREEN_VTABLES[] = {
-    [SCREEN_TITLE] = &TITLE_SCREEN_VTABLE,
-    [SCREEN_MULTIPLAYER] = &MULTIPLAYER_SCREEN_VTABLE,
-    [SCREEN_CONNECTING] = &CONNECTING_SCREEN_VTABLE,
-    [SCREEN_DISCONNECT] = &DISCONNECT_SCREEN_VTABLE,
-    [SCREEN_ACCOUNT_MANAGER] = &ACCOUNT_MANAGER_VTABLE,
-};
-
-/* ------------------------------------------------------------------------- */
-/* Screen Factory & Management                                               */
-/* ------------------------------------------------------------------------- */
-
-int screen_create(ScreenType type, UIContext* ui, ProtocolContext* protocol,
-                   AccountStore* accounts, RaycastContext* raycast,
-                   Screen** out_screen, ...) {
-    if (!ui || !protocol || !accounts || !out_screen) return -1;
-    
-    Screen* screen = calloc(1, sizeof(Screen));
-    if (!screen) return -1;
-    
-    screen->ui = ui;
-    screen->protocol = protocol;
-    screen->accounts = accounts;
-    screen->raycast = raycast;
-    screen->type = type;
-    
-    if (type < sizeof(SCREEN_VTABLES)/sizeof(SCREEN_VTABLES[0])) {
-        screen->vtable = SCREEN_VTABLES[type];
-    } else {
-        free(screen);
-        return -1;
-    }
-    
-    screen->data = calloc(1, 
-        type == SCREEN_TITLE ? sizeof(TitleScreenData) :
-        type == SCREEN_MULTIPLAYER ? sizeof(MultiplayerScreenData) :
-        type == SCREEN_CONNECTING ? sizeof(ConnectingScreenData) :
-        type == SCREEN_DISCONNECT ? sizeof(DisconnectScreenData) :
-        type == SCREEN_ACCOUNT_MANAGER ? sizeof(AccountManagerData) : 0);
-    
-    if (!screen->data) {
-        free(screen);
-        return -1;
-    }
-    
-    if (screen->vtable->init) {
-        screen->vtable->init(screen);
-    }
-    screen->initialized = true;
-    screen->transitioning_out = false;
-    screen->transition_timer = 0.0f;
-    
-    *out_screen = screen;
-    return 0;
-}
-
-void screen_destroy(Screen* screen) {
-    if (!screen) return;
-    
-    if (screen->vtable && screen->vtable->destroy) {
-        screen->vtable->destroy(screen);
-    }
-    
-    if (screen->data) {
-        free(screen->data);
-    }
-    free(screen);
-}
-
-void screen_update(Screen* screen, float dt) {
-    if (!screen || !screen->initialized) return;
-    if (screen->vtable && screen->vtable->update) {
-        screen->vtable->update(screen, dt);
-    }
-    
-    if (screen->transitioning_out) {
-        screen->transition_timer += dt;
-        if (screen->transition_timer >= 1.0f) {
-            screen->transitioning_out = false;
-        }
-    }
-}
-
-void screen_render(Screen* screen, UIContext* ui, float dt) {
-    if (!screen || !screen->initialized) return;
-    if (screen->vtable && screen->vtable->render) {
-        screen->vtable->render(screen, ui, dt);
-    }
-}
-
-void screen_key_press(Screen* screen, int key, int scancode, int action, int mods) {
-    if (!screen || screen->vtable && screen->vtable->key_press) {
-        screen->vtable->key_press(screen, key, mods);
-    }
-}
-
-void screen_key_release(Screen* screen, int key, int scancode, int action, int mods) {
-    if (screen && screen->vtable && screen->vtable->key_release) {
-        screen->vtable->key_release(screen, key);
-    }
-}
-
-void screen_char_input(Screen* screen, uint32_t codepoint) {
-    if (screen && screen->vtable && screen->vtable->char_input) {
-        screen->vtable->char_input(screen, codepoint);
-    }
-}
-
-void screen_mouse_move(Screen* screen, float x, float y) {
-    if (screen && screen->vtable && screen->vtable->mouse_move) {
-        screen->vtable->mouse_move(screen, x, y);
-    }
-}
-
-void screen_mouse_button(Screen* screen, int button, int action) {
-    if (screen && screen->vtable && screen->vtable->mouse_button) {
-        screen->vtable->mouse_button(screen, button, action);
-    }
-}
-
-void screen_scroll(Screen* screen, float xoffset, float yoffset) {
-    if (screen && screen->vtable && screen->vtable->scroll) {
-        screen->vtable->scroll(screen, xoffset, yoffset);
-    }
-}
-
-/* ------------------------------------------------------------------------- */
-/* Screen Transition Management                                              */
-/* ------------------------------------------------------------------------- */
-
-int ui_transition_to(UIContext* ui, ScreenType screen_type, ...) {
-    if (!ui) return -1;
-    
-    va_list args;
-    va_start(args, screen_type);
-    
-    Screen* new_screen = NULL;
-    int result = screen_create(screen_type, ui, ui->protocol, ui->accounts, ui->raycast, &new_screen, args);
-    va_end(args);
-    
-    if (result != 0) return result;
-    
-    /* Transition from current screen */
-    if (ui->current_screen) {
-        ui->current_screen->transitioning_out = true;
-        ui->current_screen->transition_timer = 0.0f;
-        ui->next_screen = new_screen;
-    } else {
-        ui->current_screen = new_screen;
-    }
-    
-    return 0;
-}
-
-bool ui_process_transition(UIContext* ui) {
-    if (!ui || !ui->next_screen) return false;
-    
-    if (ui->current_screen) {
-        if (ui->current_screen->transition_timer >= 1.0f) {
-            screen_destroy(ui->current_screen);
-            ui->current_screen = ui->next_screen;
-            ui->next_screen = NULL;
-            return true;
-        }
-    } else {
-        ui->current_screen = ui->next_screen;
-        ui->next_screen = NULL;
-        return true;
-    }
-    return false;
 }
 
 /* ------------------------------------------------------------------------- */

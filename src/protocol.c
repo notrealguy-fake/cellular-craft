@@ -1680,6 +1680,20 @@ int protocol_parse_play_keep_alive(ProtocolContext* ctx, const ByteBuf* payload,
     return bytebuf_read_i64((ByteBuf*)payload, out_keep_alive_id);
 }
 
+/* Callback for protocol_write_play_keep_alive */
+static int protocol_write_keep_alive_payload(ByteBuf* buf, void* user_data)
+{
+    int64_t* id = (int64_t*)user_data;
+    return bytebuf_write_i64(buf, *id);
+}
+
+/* Callback for protocol_write_teleport_confirm */
+static int protocol_write_teleport_confirm_payload(ByteBuf* buf, void* user_data)
+{
+    int32_t* id = (int32_t*)user_data;
+    return bytebuf_write_varint(buf, *id);
+}
+
 /**
  * @brief Write Keep Alive response packet (serverbound, state=PLAY).
  *
@@ -1696,11 +1710,7 @@ int protocol_write_play_keep_alive(ProtocolContext* ctx, int64_t keep_alive_id)
     if (ctx->state != PROTOCOL_STATE_PLAY) return PROTOCOL_EBADSTATE;
 
     return protocol_write_packet_with(ctx, PKT_PLAY_KEEP_ALIVE,
-        [](ByteBuf* buf, void* user_data) -> int {
-            int64_t* id = (int64_t*)user_data;
-            return bytebuf_write_i64(buf, *id);
-        },
-        &keep_alive_id);
+        protocol_write_keep_alive_payload, &keep_alive_id);
 }
 
 /**
@@ -1777,11 +1787,7 @@ int protocol_write_teleport_confirm(ProtocolContext* ctx, int32_t teleport_id)
     if (ctx->state != PROTOCOL_STATE_PLAY) return PROTOCOL_EBADSTATE;
 
     return protocol_write_packet_with(ctx, PKT_PLAY_TELEPORT_CONFIRM,
-        [](ByteBuf* buf, void* user_data) -> int {
-            int32_t* id = (int32_t*)user_data;
-            return bytebuf_write_varint(buf, *id);
-        },
-        &teleport_id);
+        protocol_write_teleport_confirm_payload, &teleport_id);
 }
 
 /**

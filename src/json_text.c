@@ -336,32 +336,6 @@ int json_parse(const char* json, struct JsonValue** out_value) {
     return 0;
 }
 
-void json_value_free(struct JsonValue* v) {
-    if (!v) return;
-    switch (v->type) {
-        case JSON_STRING:
-            free(v->str_val);
-            break;
-        case JSON_ARRAY:
-            for (int i = 0; i < v->array.count; i++) {
-                json_value_free(v->array.items[i]);
-            }
-            free(v->array.items);
-            break;
-        case JSON_OBJECT:
-            for (int i = 0; i < v->object.count; i++) {
-                free(v->object.keys[i]);
-                json_value_free(v->object.values[i]);
-            }
-            free(v->object.keys);
-            free(v->object.values);
-            break;
-        default:
-            break;
-    }
-    free(v);
-}
-
 struct JsonValue* json_object_get(const struct JsonValue* obj, const char* key) {
     if (!obj || obj->type != JSON_OBJECT || !key) return NULL;
     for (int i = 0; i < obj->object.count; i++) {
@@ -379,204 +353,279 @@ struct JsonValue* json_array_get(const struct JsonValue* arr, int index) {
 }
 
 /* ------------------------------------------------------------------------- */
+
+/* ------------------------------------------------------------------------- */
 /* JSON Text Component Parser                                                */
 /* ------------------------------------------------------------------------- */
 
+#define JSON_STR255_CAP (sizeof(((String255*)0)->data))
+#define JSON_STR32767_CAP (sizeof(((String32767*)0)->data))
+
+static void json_str_copy(char* dst, size_t cap, uint16_t* out_len, const char* src) {
+    size_t n = src ? strlen(src) : 0;
+    if (n >= cap) n = cap - 1;
+    if (n > 0) memcpy(dst, src, n);
+    dst[n] = '\0';
+    if (out_len) *out_len = (uint16_t)n;
+}
+
 static int json_text_parse_format(const struct JsonValue* obj, JsonTextFormat* fmt) {
     if (!obj || obj->type != JSON_OBJECT) return -1;
-    
+
     const struct JsonValue* v;
-    
+
     v = json_object_get(obj, "color");
     if (v && JSON_IS_STRING(v)) {
         json_text_parse_color(v->str_val, &fmt->color);
     }
-    
+
     v = json_object_get(obj, "bold");
     if (v && JSON_IS_BOOL(v)) fmt->bold = v->bool_val;
-    
+
     v = json_object_get(obj, "italic");
     if (v && JSON_IS_BOOL(v)) fmt->italic = v->bool_val;
-    
+
     v = json_object_get(obj, "underlined");
     if (v && JSON_IS_BOOL(v)) fmt->underline = v->bool_val;
-    
+
     v = json_object_get(obj, "strikethrough");
     if (v && JSON_IS_BOOL(v)) fmt->strikethrough = v->bool_val;
-    
+
     v = json_object_get(obj, "obfuscated");
     if (v && JSON_IS_BOOL(v)) fmt->obfuscated = v->bool_val;
-    
+
     v = json_object_get(obj, "shadow");
     if (v && JSON_IS_BOOL(v)) fmt->shadow = v->bool_val;
-    
+
     return 0;
 }
 
 static int json_text_parse_click_event(const struct JsonValue* obj, JsonClickEvent* evt) {
     if (!obj || obj->type != JSON_OBJECT) return -1;
-    
+
     const struct JsonValue* action_v = json_object_get(obj, "action");
     const struct JsonValue* value_v = json_object_get(obj, "value");
-    
+
     if (!action_v || !JSON_IS_STRING(action_v)) return -1;
     if (!value_v || !JSON_IS_STRING(value_v)) return -1;
-    
+
     if (strcmp(action_v->str_val, "open_url") == 0) evt->action = CLICK_OPEN_URL;
     else if (strcmp(action_v->str_val, "run_command") == 0) evt->action = CLICK_RUN_COMMAND;
     else if (strcmp(action_v->str_val, "suggest_command") == 0) evt->action = CLICK_SUGGEST_COMMAND;
     else if (strcmp(action_v->str_val, "change_page") == 0) evt->action = CLICK_CHANGE_PAGE;
     else if (strcmp(action_v->str_val, "copy_to_clipboard") == 0) evt->action = CLICK_COPY_TO_CLIPBOARD;
     else return -1;
-    
-    strncpy(evt->value.data, value_v->str_val, MAX_STRING_255);
-    evt->value.data[MAX_STRING_255] = '\0';
-    evt->value.len = (uint16_t)strlen(value_v->str_val);
-    
+
+    json_str_copy(evt->value.data, JSON_STR255_CAP, &evt->value.len, value_v->str_val);
     return 0;
 }
 
 static int json_text_parse_hover_event(const struct JsonValue* obj, JsonHoverEvent* evt) {
     if (!obj || obj->type != JSON_OBJECT) return -1;
-    
+
     const struct JsonValue* action_v = json_object_get(obj, "action");
     const struct JsonValue* contents_v = json_object_get(obj, "contents");
     const struct JsonValue* value_v = json_object_get(obj, "value"); /* Legacy */
-    
+
     if (!action_v || !JSON_IS_STRING(action_v)) return -1;
-    
+
     if (strcmp(action_v->str_val, "show_text") == 0) {
         evt->action = HOVER_SHOW_TEXT;
         const struct JsonValue* val = contents_v ? contents_v : value_v;
         if (val && JSON_IS_STRING(val)) {
-            strncpy(evt->contents.text.data, val->str_val, MAX_STRING_32767);
-            evt->contents.text.len = (uint16_t)strlen(val->str_val);
-            evt->contents.text.data[evt->contents.text.len] = '\0';
+            json_str_copy(evt->contents.text.data, JSON_STR32767_CAP,
+                          &evt->contents.text.len, val->str_val);
         }
     } else if (strcmp(action_v->str_val, "show_item") == 0) {
         evt->action = HOVER_SHOW_ITEM;
-        /* Parse item data - simplified */
     } else if (strcmp(action_v->str_val, "show_entity") == 0) {
         evt->action = HOVER_SHOW_ENTITY;
-        /* Parse entity data - simplified */
     } else {
         return -1;
     }
-    
+
     return 0;
 }
 
+static int json_text_parse_component(const struct JsonValue* obj, JsonTextComponent* comp);
+
+static void json_text_parse_extra(const struct JsonValue* obj, JsonTextComponent* comp) {
+    const struct JsonValue* extra = json_object_get(obj, "extra");
+    if (!extra || extra->type != JSON_ARRAY || extra->array.count <= 0) return;
+
+    comp->extra = calloc((size_t)extra->array.count, sizeof(JsonTextComponent));
+    if (!comp->extra) return;
+    comp->extra_capacity = extra->array.count;
+    for (int i = 0; i < extra->array.count; i++) {
+        if (json_text_parse_component(extra->array.items[i], &comp->extra[i]) != 0) {
+            comp->extra_count = i;
+            return;
+        }
+        comp->extra_count = i + 1;
+    }
+}
+
 static int json_text_parse_component(const struct JsonValue* obj, JsonTextComponent* comp) {
-    if (!obj || obj->type != JSON_OBJECT) return -1;
-    
-    memset(comp, 0, sizeof(JsonTextComponent));
-    
+    if (!obj) return -1;
+    memset(comp, 0, sizeof(*comp));
+
+    /* A bare JSON string is a valid text component. */
+    if (JSON_IS_STRING(obj)) {
+        comp->type = JSON_TEXT_STRING;
+        json_str_copy(comp->text.data, JSON_STR32767_CAP, &comp->text.len, obj->str_val);
+        return 0;
+    }
+    if (!JSON_IS_OBJECT(obj)) return -1;
+
     const struct JsonValue* v;
-    
-    /* Type detection */
+
     v = json_object_get(obj, "text");
     if (v && JSON_IS_STRING(v)) {
         comp->type = JSON_TEXT_STRING;
-        strncpy(comp->text.data, v->str_val, MAX_STRING_32767);
-        comp->text.len = (uint16_t)strlen(v->str_val);
-    } else {
-        v = json_object_get(obj, "translate");
-        if (v && JSON_IS_STRING(v)) {
-            comp->type = JSON_TEXT_TRANSLATABLE;
-            strncpy(comp->translate_key.data, v->str_val, MAX_STRING_255);
-            comp->translate_key.len = (uint16_t)strlen(v->str_val);
-            
-            const struct JsonValue* with = json_object_get(obj, "with");
-            if (with && with->type == JSON_ARRAY) {
+        json_str_copy(comp->text.data, JSON_STR32767_CAP, &comp->text.len, v->str_val);
+    } else if ((v = json_object_get(obj, "translate")) && JSON_IS_STRING(v)) {
+        comp->type = JSON_TEXT_TRANSLATABLE;
+        json_str_copy(comp->translate_key.data, JSON_STR255_CAP,
+                      &comp->translate_key.len, v->str_val);
+
+        const struct JsonValue* with = json_object_get(obj, "with");
+        if (with && with->type == JSON_ARRAY && with->array.count > 0) {
+            comp->with_args = calloc((size_t)with->array.count, sizeof(String255));
+            if (comp->with_args) {
                 comp->with_count = with->array.count;
-                comp->with_args = malloc(comp->with_count * sizeof(String255));
                 for (int i = 0; i < with->array.count; i++) {
                     const struct JsonValue* arg = with->array.items[i];
-                    if (JSON_IS_STRING(with->array.items[i])) {
-                        strncpy(comp->with_args[i].data, with->array.items[i]->str_val, MAX_STRING_255);
-                        comp->with_args[i].len = (uint16_t)strlen(with->array.items[i]->str_val);
-                    }
-                }
-            }
-        } else {
-            v = json_object_get(obj, "score");
-            if (v) {
-                comp->type = JSON_TEXT_SCORE;
-                /* Parse score object */
-            } else {
-                v = json_object_get(obj, "selector");
-                if (v && JSON_IS_STRING(v)) {
-                    comp->type = JSON_TEXT_SELECTOR;
-                    strncpy(comp->selector_pattern.data, v->str_val, MAX_STRING_255);
-                    comp->selector_pattern.len = (uint16_t)strlen(v->str_val);
-                } else {
-                    v = json_object_get(obj, "keybind");
-                    if (v && JSON_IS_STRING(v)) {
-                        comp->type = JSON_TEXT_KEYBIND;
-                        strncpy(comp->keybind.data, v->str_val, MAX_STRING_255);
-                        comp->keybind.len = (uint16_t)strlen(v->str_val);
-                    } else {
-                        v = json_object_get(obj, "nbt");
-                        if (v && JSON_IS_STRING(v)) {
-                            comp->type = JSON_TEXT_NBT;
-                            strncpy(comp->nbt_path.data, v->str_val, MAX_STRING_32767);
-                            comp->nbt_path.len = (uint16_t)strlen(v->str_val);
-                        } else {
-                            return -1; /* Unknown type */
-                        }
+                    if (arg && JSON_IS_STRING(arg)) {
+                        json_str_copy(comp->with_args[i].data, JSON_STR255_CAP,
+                                      &comp->with_args[i].len, arg->str_val);
                     }
                 }
             }
         }
-        
-        /* Parse formatting */
-        json_text_parse_format(obj, &comp->format);
-        
-        /* Click event */
-        const struct JsonValue* click = json_object_get(obj, "clickEvent");
-        if (click) {
-            json_text_parse_click_event(click, &comp->click_event);
-            comp->has_click_event = true;
-        }
-        
-        /* Hover event */
-        const struct JsonValue* hover = json_object_get(obj, "hoverEvent");
-        if (hover) {
-            json_text_parse_hover_event(hover, &comp->hover_event);
-            comp->has_hover_event = true;
-        }
-        
-        /* Extra siblings */
-        const struct JsonValue* extra = json_object_get(obj, "extra");
-        if (extra && extra->type == JSON_ARRAY) {
-            comp->extra_count = extra->array.count;
-            comp->extra = malloc(extra->array.count * sizeof(JsonTextComponent));
-            comp->extra_capacity = extra->array.count;
-            for (int i = 0; i < extra->array.count; i++) {
-                json_text_parse_component(extra->array.items[i], &comp->extra[i]);
-            }
-        }
-        
-        return 0;
+    } else if (json_object_get(obj, "score")) {
+        comp->type = JSON_TEXT_SCORE;
+        const struct JsonValue* score = json_object_get(obj, "score");
+        const struct JsonValue* name = json_object_get(score, "name");
+        const struct JsonValue* objective = json_object_get(score, "objective");
+        if (name && JSON_IS_STRING(name))
+            json_str_copy(comp->score.name.data, JSON_STR255_CAP, &comp->score.name.len, name->str_val);
+        if (objective && JSON_IS_STRING(objective))
+            json_str_copy(comp->score.objective.data, JSON_STR255_CAP,
+                          &comp->score.objective.len, objective->str_val);
+    } else if ((v = json_object_get(obj, "selector")) && JSON_IS_STRING(v)) {
+        comp->type = JSON_TEXT_SELECTOR;
+        json_str_copy(comp->selector_pattern.data, JSON_STR255_CAP,
+                      &comp->selector_pattern.len, v->str_val);
+    } else if ((v = json_object_get(obj, "keybind")) && JSON_IS_STRING(v)) {
+        comp->type = JSON_TEXT_KEYBIND;
+        json_str_copy(comp->keybind.data, JSON_STR255_CAP, &comp->keybind.len, v->str_val);
+    } else if ((v = json_object_get(obj, "nbt")) && JSON_IS_STRING(v)) {
+        comp->type = JSON_TEXT_NBT;
+        json_str_copy(comp->nbt_path.data, JSON_STR32767_CAP, &comp->nbt_path.len, v->str_val);
+    } else {
+        return -1;
     }
+
+    json_text_parse_format(obj, &comp->format);
+
+    const struct JsonValue* click = json_object_get(obj, "clickEvent");
+    if (click && json_text_parse_click_event(click, &comp->click_event) == 0) {
+        comp->has_click_event = true;
+    }
+
+    const struct JsonValue* hover = json_object_get(obj, "hoverEvent");
+    if (hover && json_text_parse_hover_event(hover, &comp->hover_event) == 0) {
+        comp->has_hover_event = true;
+    }
+
+    json_text_parse_extra(obj, comp);
+    return 0;
+}
+
+static void json_text_component_destroy(JsonTextComponent* comp) {
+    if (!comp) return;
+    for (int i = 0; i < comp->extra_count; i++) {
+        json_text_component_destroy(&comp->extra[i]);
+    }
+    free(comp->extra);
+    free(comp->with_args);
+    memset(comp, 0, sizeof(*comp));
 }
 
 /* ------------------------------------------------------------------------- */
 /* JSON Text Parser API                                                      */
 /* ------------------------------------------------------------------------- */
 
-struct JsonTextParseResult {
-    JsonTextSegment* segments;
-    int segment_count;
-    int segment_capacity;
-    int total_width;
-    int total_height;
-};
+static int json_result_reserve(JsonTextParseResult* result, int needed) {
+    if (needed <= result->segment_capacity) return 0;
+    int cap = result->segment_capacity > 0 ? result->segment_capacity : 8;
+    while (cap < needed) cap *= 2;
 
-struct JsonTextParseResult* json_text_parse_result_alloc(void) {
+    JsonTextSegment* grown = realloc(result->segments, (size_t)cap * sizeof(JsonTextSegment));
+    if (!grown) return -1;
+    result->segments = grown;
+    result->segment_capacity = cap;
+    return 0;
+}
+
+static void json_text_flatten_component(const JsonTextComponent* comp,
+                                        JsonTextParseResult* result,
+                                        JsonTextFormat inherited_fmt) {
+    if (!comp) return;
+
+    JsonTextFormat fmt = inherited_fmt;
+    if (comp->format.color.x != 0 || comp->format.color.y != 0 ||
+        comp->format.color.z != 0 || comp->format.color.w != 0) {
+        fmt.color = comp->format.color;
+    }
+    fmt.bold = fmt.bold || comp->format.bold;
+    fmt.italic = fmt.italic || comp->format.italic;
+    fmt.underline = fmt.underline || comp->format.underline;
+    fmt.strikethrough = fmt.strikethrough || comp->format.strikethrough;
+    fmt.obfuscated = fmt.obfuscated || comp->format.obfuscated;
+    fmt.shadow = fmt.shadow || comp->format.shadow;
+
+    const char* text = NULL;
+    switch (comp->type) {
+        case JSON_TEXT_STRING:       text = comp->text.data; break;
+        case JSON_TEXT_TRANSLATABLE: text = comp->translate_key.data; break;
+        case JSON_TEXT_SCORE:        text = comp->score.name.data; break;
+        case JSON_TEXT_SELECTOR:     text = comp->selector_pattern.data; break;
+        case JSON_TEXT_KEYBIND:      text = comp->keybind.data; break;
+        case JSON_TEXT_NBT:          text = comp->nbt_path.data; break;
+        default: break;
+    }
+
+    if (text && text[0] != '\0') {
+        if (json_result_reserve(result, result->segment_count + 1) == 0) {
+            JsonTextSegment* seg = &result->segments[result->segment_count];
+            memset(seg, 0, sizeof(*seg));
+            strncpy(seg->text, text, sizeof(seg->text) - 1);
+            seg->text[sizeof(seg->text) - 1] = '\0';
+            seg->length = (int)strlen(seg->text);
+            seg->format = fmt;
+            seg->has_click_event = comp->has_click_event;
+            if (comp->has_click_event) seg->click_event = comp->click_event;
+            seg->has_hover_event = comp->has_hover_event;
+            if (comp->has_hover_event) seg->hover_event = comp->hover_event;
+            result->segment_count++;
+        }
+    }
+
+    for (int i = 0; i < comp->extra_count; i++) {
+        json_text_flatten_component(&comp->extra[i], result, fmt);
+    }
+}
+
+static struct JsonTextParseResult* json_text_parse_result_alloc(void) {
     struct JsonTextParseResult* r = calloc(1, sizeof(struct JsonTextParseResult));
-    r->segment_capacity = 32;
-    r->segments = calloc(r->segment_capacity, sizeof(JsonTextSegment));
+    if (!r) return NULL;
+    r->segment_capacity = 8;
+    r->segments = calloc((size_t)r->segment_capacity, sizeof(JsonTextSegment));
+    if (!r->segments) {
+        free(r);
+        return NULL;
+    }
     return r;
 }
 
@@ -588,214 +637,114 @@ void json_text_parse_result_free(struct JsonTextParseResult* result) {
 
 int json_text_parse(const char* json, struct JsonTextParseResult** out_result) {
     if (!json || !out_result) return -1;
-    
+    *out_result = NULL;
+
     struct JsonValue* root = NULL;
     if (json_parse(json, &root) != 0) return -1;
-    
+
     struct JsonTextParseResult* result = json_text_parse_result_alloc();
     if (!result) {
         json_value_free(root);
         return -1;
     }
-    
-    JsonTextComponent root_comp = {0};
-    if (json_text_parse_component(root, &root) != 0) {
+
+    JsonTextComponent root_comp;
+    memset(&root_comp, 0, sizeof(root_comp));
+    if (json_text_parse_component(root, &root_comp) != 0) {
         json_text_parse_result_free(result);
+        json_text_component_destroy(&root_comp);
         json_value_free(root);
         return -1;
     }
-    
+
+    JsonTextFormat base_fmt;
+    memset(&base_fmt, 0, sizeof(base_fmt));
+    base_fmt.color = (Vec4){1.0f, 1.0f, 1.0f, 1.0f};
+    base_fmt.shadow = true;
+
+    json_text_flatten_component(&root_comp, result, base_fmt);
+
+    json_text_component_destroy(&root_comp);
     json_value_free(root);
+
+    /* Flattening always produces at least an empty result for valid input. */
     *out_result = result;
     return 0;
-}
-
-void json_text_parse_result_free(struct JsonTextParseResult* result) {
-    if (!result) return;
-    for (int i = 0; i < result->segment_count; i++) {
-        JsonTextSegment* seg = &result->segments[i];
-        if (seg->has_click_event) {
-            /* click_event has no dynamic memory */
-        }
-        if (seg->has_hover_event) {
-            /* hover_event has no dynamic memory in simplified version */
-        }
-    }
-    free(result->segments);
-    free(result);
 }
 
 /* ------------------------------------------------------------------------- */
 /* JSON Text Rendering                                                       */
 /* ------------------------------------------------------------------------- */
 
-static void json_text_flatten_component(const JsonTextComponent* comp, 
-                                         struct JsonTextParseResult* result,
-                                         JsonTextFormat inherited_fmt) {
-    JsonTextFormat fmt = inherited_fmt;
-    
-    /* Apply component's own format */
-    if (comp->format.color.x != 0 || comp->format.color.y != 0 || 
-        comp->format.color.z != 0 || comp->format.color.w != 0) {
-        fmt.color = comp->format.color;
-    }
-    fmt.bold = fmt.bold || comp->format.bold;
-    fmt.italic = fmt.italic || comp->format.italic;
-    fmt.underline = fmt.underline || comp->format.underline;
-    fmt.strikethrough = fmt.strikethrough || comp->format.strikethrough;
-    fmt.obfuscated = fmt.obfuscated || comp->format.obfuscated;
-    
-    char text_buffer[32768];
-    int text_len = 0;
-    
-    if (comp->type == JSON_TEXT_STRING) {
-        strncpy(text_buffer, comp->text.data, sizeof(text_buffer) - 1);
-        text_buffer[comp->text.len] = '\0';
-        text_len = comp->text.len;
-    } else if (comp->type == JSON_TEXT_TRANSLATABLE) {
-        /* For now, just use the key as text */
-        strncpy(text_buffer, comp->translate_key.data, sizeof(text_buffer) - 1);
-        text_buffer[comp->translate_key.len] = '\0';
-        text_len = comp->translate_key.len;
-    } else {
-        text_len = 0;
-    }
-    
-    if (text_len > 0) {
-        if (result->segment_count >= result->segment_capacity) {
-            result->segment_capacity *= 2;
-            result->segments = realloc(result->segments, result->segment_capacity * sizeof(JsonTextSegment));
-        }
-        
-        JsonTextSegment* seg = &result->segments[result->segment_count++];
-        memset(seg, 0, sizeof(JsonTextSegment));
-        
-        strncpy(seg->text, text_buffer, sizeof(seg->text) - 1);
-        seg->length = strlen(text_buffer);
-        seg->format = fmt;
-        
-        if (result->has_click_event) {
-            seg->has_click_event = true;
-            seg->click_event = result->click_event;
-        }
-        if (result->has_hover_event) {
-            seg->has_hover_event = true;
-            seg->hover_event = result->hover_event;
-        }
-        
-        result->segment_count++;
-    }
-    
-    /* Process extra siblings */
-    for (int i = 0; i < comp->extra_count; i++) {
-        json_text_flatten_component(&comp->extra[i], result, fmt);
-    }
-}
-
-int json_text_parse(const char* json, struct JsonTextParseResult** out_result) {
-    if (!json || !out_result) return -1;
-    
-    struct JsonValue* root = NULL;
-    if (json_parse(json, &root) != 0) return -1;
-    
-    struct JsonTextParseResult* result = calloc(1, sizeof(struct JsonTextParseResult));
-    result->segment_capacity = 32;
-    result->segments = calloc(32, sizeof(JsonTextSegment));
-    
-    JsonTextComponent root_comp = {0};
-    if (json_text_parse_component(root, &root_comp) != 0) {
-        free(result->segments);
-        free(result);
-        json_value_free(root_comp.extra);
-        return -1;
-    }
-    
-    JsonTextFormat base_fmt = {0};
-    base_fmt.color = (Vec4){1,1,1,1};
-    base_fmt.shadow = true;
-    
-    json_text_flatten_component(&root_comp, result, base_fmt);
-    
-    json_value_free(root_comp.extra);
-    free(root_comp.extra);
-    
-    *out_result = result;
-    return 0;
-}
-
-void json_text_parse_result_free(struct JsonTextParseResult* result) {
-    if (!result) return;
-    free(result->segments);
-    free(result);
+static FontFormat json_format_to_font(const JsonTextFormat* src) {
+    FontFormat fmt;
+    memset(&fmt, 0, sizeof(fmt));
+    fmt.color = src->color;
+    fmt.bold = src->bold;
+    fmt.italic = src->italic;
+    fmt.underline = src->underline;
+    fmt.strikethrough = src->strikethrough;
+    fmt.obfuscated = src->obfuscated;
+    fmt.shadow = src->shadow;
+    return fmt;
 }
 
 float json_text_render(const FontContext* font, const struct JsonTextParseResult* result,
-                        float x, float y, float max_width) {
+                       float x, float y, float max_width) {
     if (!font || !result || result->segment_count == 0) return 0.0f;
-    
+
+    FontContext* ctx = (FontContext*)font;
+    FontFormat saved = ctx->current_format;
+
     float cur_x = x;
-    float cur_y = y;
     float total_width = 0.0f;
-    
+
     for (int i = 0; i < result->segment_count; i++) {
         const JsonTextSegment* seg = &result->segments[i];
         if (seg->length == 0) continue;
-        
-        /* Apply format */
-        font->current_format = seg->format;
-        
-        /* Render text */
-        float w = font_render_text_with_shadow((FontContext*)font, seg->text, cur_x, cur_y, max_width > 0 ? max_width - (cur_x - x) : 0);
-        
-        if (w < 0) break;
-        
+
+        ctx->current_format = json_format_to_font(&seg->format);
+        float w = font_render_text_with_shadow(ctx, seg->text, cur_x, y,
+                                                max_width > 0 ? max_width - (cur_x - x) : 0);
         cur_x += w;
         total_width += w;
-        
+
         if (max_width > 0 && cur_x - x >= max_width) break;
     }
-    
+
+    ctx->current_format = saved;
     return total_width;
 }
 
 float json_text_measure_width(const FontContext* font, const struct JsonTextParseResult* result) {
     if (!font || !result) return 0.0f;
-    
+
+    FontContext* ctx = (FontContext*)font;
+    FontFormat saved = ctx->current_format;
     float total = 0.0f;
+
     for (int i = 0; i < result->segment_count; i++) {
         const JsonTextSegment* seg = &result->segments[i];
         if (seg->length == 0) continue;
-        
-        for (int i = 0; i < seg->length; i++) {
-            float adv = font_get_glyph_advance(NULL, seg->text[i], false);
-            if (result->segments[i].format.italic) adv *= (1.0f + ITALIC_SHEAR);
-            total += adv;
-        }
+        ctx->current_format = json_format_to_font(&seg->format);
+        total += font_measure_text(ctx, seg->text);
     }
+
+    ctx->current_format = saved;
     return total;
 }
 
 float json_text_measure_height(const FontContext* font, const struct JsonTextParseResult* result,
-                                float max_width) {
-    if (!font || !result) return FONT_GLYPH_SIZE;
-    
-    float height = FONT_GLYPH_SIZE;
-    float cur_width = 0.0f;
+                               float max_width) {
+    if (!font || !result) return (float)FONT_GLYPH_SIZE;
+
+    float width = json_text_measure_width(font, result);
     int lines = 1;
-    
-    for (int i = 0; i < result->segment_count; i++) {
-        const JsonTextSegment* seg = &result->segments[i];
-        for (int j = 0; j < seg->length; j++) {
-            float adv = font_get_glyph_advance(NULL, seg->text[j], false);
-            if (cur_width + adv > max_width) {
-                lines++;
-                cur_width = 0;
-            }
-            cur_width += adv;
-        }
+    if (max_width > 0.0f) {
+        lines = (int)ceilf(width / max_width);
+        if (lines < 1) lines = 1;
     }
-    
-    return height * lines;
+    return (float)FONT_GLYPH_SIZE * font->scale * (float)lines;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -804,51 +753,47 @@ float json_text_measure_height(const FontContext* font, const struct JsonTextPar
 
 int json_text_parse_color(const char* str, Vec4* out_color) {
     if (!str || !out_color) return -1;
-    
+
     if (str[0] == '#') {
-        /* Hex color */
-        unsigned int r, g, b, a = 255;
-        if (sscanf(str + 1, "%02x%02x%02x%02x", &r, &g, &b, &a) >= 3) {
-            out_color->x = r / 255.0f;
-            out_color->y = g / 255.0f;
-            out_color->z = b / 255.0f;
-            out_color->w = a / 255.0f;
-            return 0;
-        }
-        if (sscanf(str + 1, "%02x%02x%02x", &r, &g, &b) == 3) {
-            out_color->x = r / 255.0f;
-            out_color->y = g / 255.0f;
-            out_color->z = b / 255.0f;
-            out_color->w = 1.0f;
+        unsigned int r = 0, g = 0, b = 0, a = 255;
+        size_t len = strlen(str + 1);
+        int fields = 0;
+        if (len >= 8) fields = sscanf(str + 1, "%02x%02x%02x%02x", &r, &g, &b, &a);
+        else if (len >= 6) fields = sscanf(str + 1, "%02x%02x%02x", &r, &g, &b);
+        if (fields >= 3) {
+            out_color->x = (float)r / 255.0f;
+            out_color->y = (float)g / 255.0f;
+            out_color->z = (float)b / 255.0f;
+            out_color->w = (float)a / 255.0f;
             return 0;
         }
         return -1;
     }
-    
-    /* Named colors - simplified */
-    if (strcmp(str, "white") == 0) { *out_color = (Vec4){1,1,1,1}; return 0; }
-    if (strcmp(str, "black") == 0) { *out_color = (Vec4){0,0,0,1}; return 0; }
-    if (strcmp(str, "red") == 0) { *out_color = (Vec4){1,0,0,1}; return 0; }
-    if (strcmp(str, "green") == 0) { *out_color = (Vec4){0,1,0,1}; return 0; }
-    if (strcmp(str, "blue") == 0) { *out_color = (Vec4){0,0,1,1}; return 0; }
-    if (strcmp(str, "yellow") == 0) { *out_color = (Vec4){1,1,0,1}; return 0; }
-    if (strcmp(str, "aqua") == 0 || strcmp(str, "aqua") == 0) { *out_color = (Vec4){0,1,1,1}; return 0; }
-    if (strcmp(str, "gold") == 0) { *out_color = (Vec4){1,1,0,1}; return 0; }
-    if (strcmp(str, "gray") == 0) { *out_color = (Vec4){0.5,0.5,0.5,1}; return 0; }
-    if (strcmp(str, "dark_gray") == 0) { *out_color = (Vec4){0.25,0.25,0.25,1}; return 0; }
-    if (strcmp(str, "light_purple") == 0) { *out_color = (Vec4){1,0,1,1}; return 0; }
-    if (strcmp(str, "dark_purple") == 0) { *out_color = (Vec4){0.5,0,0.5,1}; return 0; }
-    if (strcmp(str, "dark_blue") == 0) { *out_color = (Vec4){0,0,0.5,1}; return 0; }
-    if (strcmp(str, "dark_green") == 0) { *out_color = (Vec4){0,0.5,0,1}; return 0; }
-    if (strcmp(str, "dark_red") == 0) { *out_color = (Vec4){0.5,0,0,1}; return 0; }
-    if (strcmp(str, "dark_aqua") == 0) { *out_color = (Vec4){0,0.5,0.5,1}; return 0; }
-    
+
+    if (strcmp(str, "white") == 0) { *out_color = (Vec4){1, 1, 1, 1}; return 0; }
+    if (strcmp(str, "black") == 0) { *out_color = (Vec4){0, 0, 0, 1}; return 0; }
+    if (strcmp(str, "red") == 0) { *out_color = (Vec4){1, 0, 0, 1}; return 0; }
+    if (strcmp(str, "green") == 0) { *out_color = (Vec4){0, 1, 0, 1}; return 0; }
+    if (strcmp(str, "blue") == 0) { *out_color = (Vec4){0, 0, 1, 1}; return 0; }
+    if (strcmp(str, "yellow") == 0) { *out_color = (Vec4){1, 1, 0, 1}; return 0; }
+    if (strcmp(str, "aqua") == 0) { *out_color = (Vec4){0, 1, 1, 1}; return 0; }
+    if (strcmp(str, "gold") == 0) { *out_color = (Vec4){1, 1, 0, 1}; return 0; }
+    if (strcmp(str, "gray") == 0) { *out_color = (Vec4){0.5f, 0.5f, 0.5f, 1}; return 0; }
+    if (strcmp(str, "dark_gray") == 0) { *out_color = (Vec4){0.25f, 0.25f, 0.25f, 1}; return 0; }
+    if (strcmp(str, "light_purple") == 0) { *out_color = (Vec4){1, 0, 1, 1}; return 0; }
+    if (strcmp(str, "dark_purple") == 0) { *out_color = (Vec4){0.5f, 0, 0.5f, 1}; return 0; }
+    if (strcmp(str, "dark_blue") == 0) { *out_color = (Vec4){0, 0, 0.5f, 1}; return 0; }
+    if (strcmp(str, "dark_green") == 0) { *out_color = (Vec4){0, 0.5f, 0, 1}; return 0; }
+    if (strcmp(str, "dark_red") == 0) { *out_color = (Vec4){0.5f, 0, 0, 1}; return 0; }
+    if (strcmp(str, "dark_aqua") == 0) { *out_color = (Vec4){0, 0.5f, 0.5f, 1}; return 0; }
+
     return -1;
 }
 
 int json_text_resolve_translatable(const char* key, const char** args, int arg_count,
-                                    char* out_buffer, size_t buffer_size) {
-    /* Simplified - just return the key for now */
+                                   char* out_buffer, size_t buffer_size) {
+    (void)args;
+    (void)arg_count;
     if (!key || !out_buffer || buffer_size == 0) return -1;
     strncpy(out_buffer, key, buffer_size - 1);
     out_buffer[buffer_size - 1] = '\0';
@@ -856,96 +801,8 @@ int json_text_resolve_translatable(const char* key, const char** args, int arg_c
 }
 
 int json_text_resolve_selector(const char* pattern, String255* out_names, int max_names) {
-    (void)pattern; (void)out_names; (void)max_names;
-    return 0; /* Not implemented */
-}
-
-/* ------------------------------------------------------------------------- */
-/* JSON Parser (simplified for protocol)                                     */
-/* ------------------------------------------------------------------------- */
-
-static void json_skip_whitespace(JsonParser* p) {
-    while (p->pos < p->len && isspace((unsigned char)p->json[p->pos])) {
-        p->pos++;
-    }
-}
-
-int json_parse(const char* json, struct JsonValue** out_value) {
-    if (!json || !out_value) return -1;
-    
-    JsonParser parser;
-    parser.json = json;
-    parser.pos = 0;
-    parser.len = strlen(json);
-    parser.depth = 0;
-    
-    int result = json_parse_value(&parser, out_value);
-    json_skip_whitespace(&parser);
-    if (result != 0 || parser.pos != parser.len) {
-        return -1;
-    }
-    return 0;
-}
-
-int json_parse_value(JsonParser* p, struct JsonValue** out_val) {
-    json_skip_whitespace(p);
-    if (p->pos >= p->len) return -1;
-    
-    char c = p->json[p->pos];
-    
-    if (c == '"') {
-        char* str = NULL;
-        if (json_parse_string(p, &str) != 0) return -1;
-        struct JsonValue* v = calloc(1, sizeof(struct JsonValue));
-        v->type = JSON_STRING;
-        v->str_val = str;
-        *out_val = v;
-        return 0;
-    }
-    
-    if (c == 't' && p->pos + 3 < p->len && strncmp(p->json + p->pos, "true", 4) == 0) {
-        p->pos += 4;
-        struct JsonValue* v = calloc(1, sizeof(struct JsonValue));
-        v->type = JSON_BOOL;
-        v->bool_val = true;
-        *out_val = v;
-        return 0;
-    }
-    
-    if (c == 'f' && p->pos + 4 < p->len && strncmp(p->json + p->pos, "false", 5) == 0) {
-        p->pos += 5;
-        struct JsonValue* v = calloc(1, sizeof(struct JsonValue));
-        v->type = JSON_BOOL;
-        v->bool_val = false;
-        *out_val = v;
-        return 0;
-    }
-    
-    if (c == 'n' && p->pos + 3 < p->len && strncmp(p->json + p->pos, "null", 4) == 0) {
-        p->pos += 4;
-        struct JsonValue* v = calloc(1, sizeof(struct JsonValue));
-        v->type = JSON_NULL;
-        *out_val = v;
-        return 0;
-    }
-    
-    if (c == '-' || isdigit(c)) {
-        double num;
-        if (json_parse_number(p, &num) != 0) return -1;
-        struct JsonValue* v = calloc(1, sizeof(struct JsonValue));
-        v->type = JSON_NUMBER;
-        v->num_val = num;
-        *out_val = v;
-        return 0;
-    }
-    
-    if (c == '[') {
-        return json_parse_array(p, out_val);
-    }
-    
-    if (c == '{') {
-        return json_parse_object(p, out_val);
-    }
-    
-    return -1;
+    (void)pattern;
+    (void)out_names;
+    (void)max_names;
+    return 0; /* Not implemented: requires a live server connection. */
 }
