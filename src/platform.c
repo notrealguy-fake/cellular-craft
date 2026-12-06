@@ -1,7 +1,7 @@
 #include "platform.h"
 
 #include <GLFW/glfw3.h>
-#include <glad/glad.h>
+#include <glad/gl.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -185,7 +185,7 @@ int platform_create(const PlatformConfig* config, PlatformContext** out_ctx)
     glfwMakeContextCurrent(ctx->window);
 
     /* Load GLAD */
-    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
+    if (!gladLoadGL((GLADloadfunc)glfwGetProcAddress)) {
         fprintf(stderr, "Failed to initialize GLAD\n");
         platform_destroy(ctx);
         return -1;

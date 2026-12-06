@@ -7,6 +7,7 @@
 #include "world.h"
 #include "mesh.h"
 #include <GLFW/glfw3.h>
+#include <glad/gl.h>
 
 #include <stdlib.h>
 #include <stdio.h>

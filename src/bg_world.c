@@ -9,12 +9,10 @@
 /* Platform-specific OpenGL includes */
 #if defined(_WIN32)
     #include <windows.h>
-    #include <GL/gl.h>
-    #include <GL/glu.h>
-#else
-    #include <GL/gl.h>
-    #include <GL/glu.h>
-#endif
+    #include <glad/gl.h>
+    #else
+    #include <glad/gl.h>
+    #endif
 
 /* ------------------------------------------------------------------------- */
 /* Internal Constants                                                        */
@@ -159,6 +157,7 @@ static BgChunk* bg_world_get_or_create_chunk(BgWorld* world, int32_t chunk_x, in
 /* ------------------------------------------------------------------------- */
 
 static float terrain_height_at(BgWorld* world, float x, float z) {
+    (void)world;
     float scale = 0.01f;
     float continental = noise_octaves(x * scale * 0.5f, 0, z * scale * 0.5f, 4, 0.5f, 1.0f);
     float detail = noise_octaves(x * scale * 2.0f, 0, z * scale * 2.0f, 4, 0.5f, 1.0f);
@@ -181,7 +180,7 @@ static float terrain_height_at(BgWorld* world, float x, float z) {
     return height + WATER_LEVEL;
 }
 
-static void bg_chunk_generate_terrain(BgWorld* world, BgChunk* chunk) {
+void bg_chunk_generate_terrain(BgWorld* world, BgChunk* chunk) {
     int32_t cx = chunk->chunk_x * BG_WORLD_CHUNK_SIZE;
     int32_t cz = chunk->chunk_z * BG_WORLD_CHUNK_SIZE;
     int32_t sea = WATER_LEVEL;
@@ -191,7 +190,7 @@ static void bg_chunk_generate_terrain(BgWorld* world, BgChunk* chunk) {
             int32_t wx = cx + lx;
             int32_t wz = cz + lz;
             
-            float height = terrain_height_at(NULL, wx, wz);
+            float height = terrain_height_at(world, wx, wz);
             int top_y = (int)floorf(height);
             
             for (int ly = 0; ly < BG_WORLD_HEIGHT; ly++) {
@@ -773,9 +772,3 @@ void bg_world_set_block(BgWorld* world, int32_t x, int32_t y, int32_t z, BgBlock
     chunk->mesh_dirty = true;
 }
 
-void bg_chunk_generate_terrain(BgWorld* world, BgChunk* chunk) {
-    if (!world || !chunk) return;
-    bg_chunk_generate_terrain(NULL, chunk);
-    chunk->generated = true;
-    chunk->dirty = true;
-}

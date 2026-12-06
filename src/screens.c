@@ -12,12 +12,10 @@
 /* Platform-specific OpenGL includes */
 #if defined(_WIN32)
     #include <windows.h>
-    #include <GL/gl.h>
-    #include <GL/glu.h>
-#else
-    #include <GL/gl.h>
-    #include <GL/glu.h>
-#endif
+    #include <glad/gl.h>
+    #else
+    #include <glad/gl.h>
+    #endif
 
 /* ------------------------------------------------------------------------- */
 /* Internal Constants                                                        */

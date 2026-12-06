@@ -8,9 +8,9 @@
 /* Platform-specific OpenGL includes */
 #if defined(_WIN32)
     #include <windows.h>
-    #include <GL/gl.h>
+    #include <glad/gl.h>
 #else
-    #include <GL/gl.h>
+    #include <glad/gl.h>
 #endif
 
 /* Include stb_image for PNG loading */
