@@ -774,84 +774,6 @@ int world_clear_chunk_dirty(World* world, int32_t chunk_x, int32_t chunk_z, int 
     return 0;
 }
 
-int world_apply_chunk_sections(World* world, Chunk* chunk, const ChunkDataPacket* packet)
-{
-    if (!world || !chunk || !packet) return -1;
-    
-    for (int s = 0; s < packet->section_count; s++) {
-        const ChunkSectionData* section = &packet->sections[s];
-        
-        /* Only process sections that belong to this chunk Y range */
-        /* Section Y is the chunk section Y coordinate (-4 to 19 for 256 height) */
-        /* Our chunks are full height, so all sections apply */
-        
-        if (!section->non_air_blocks_present) {
-            /* Empty section - clear all blocks */
-            for (int i = 0; i < CHUNK_VOLUME; i++) {
-                chunk->blocks[i] = BLOCK_AIR;
-                chunk->block_light[i] = 0;
-                chunk->sky_light[i] = 15;
-                chunk->states[i] = 0;
-            }
-            continue;
-        }
-        
-        /* Decode bit-packed data into block array */
-        BlockID* decoded_blocks = malloc(CHUNK_VOLUME * sizeof(BlockID));
-        if (!decoded_blocks) return -1;
-        
-        decode_bitpacked_section(section->data, section->data_len,
-                                  section->bits_per_block, CHUNK_VOLUME,
-                                  section->palette, section->palette_size,
-                                  decoded_blocks);
-        
-        /* Copy decoded blocks to chunk */
-        for (int i = 0; i < CHUNK_VOLUME; i++) {
-            chunk->blocks[i] = decoded_blocks[i];
-            
-            /* Set basic state flags */
-            if (decoded_blocks[i] != BLOCK_AIR) {
-                chunk->states[i] |= BLOCK_FLAG_SOLID;
-                if (decoded_blocks[i] == BLOCK_WATER || decoded_blocks[i] == BLOCK_LAVA) {
-                    chunk->states[i] |= BLOCK_FLAG_LIQUID | BLOCK_FLAG_TRANSPARENT;
-                } else if (decoded_blocks[i] == BLOCK_GLASS || decoded_blocks[i] == BLOCK_LEAVES) {
-                    chunk->states[i] |= BLOCK_FLAG_TRANSPARENT;
-                }
-            } else {
-                chunk->states[i] = 0;
-            }
-        }
-        
-        free(decoded_blocks);
-    }
-    
-    chunk->generated = true;
-    chunk->dirty = true;
-    chunk->version++;
-    
-    return 0;
-}
-
-int world_apply_chunk_data(World* world, const ChunkDataPacket* packet, int dirty_flags)
-{
-    if (!world || !packet) return -1;
-    if (dirty_flags == 0) dirty_flags = CHUNK_DIRTY_ALL;
-    
-    /* Get or create the chunk */
-    Chunk* chunk = NULL;
-    int result = world_get_chunk(world, packet->chunk_x, packet->chunk_z, &chunk);
-    if (result != 0) return result;
-    
-    /* Apply sections */
-    result = world_apply_chunk_sections(world, chunk, packet);
-    if (result != 0) return result;
-    
-    /* Mark dirty */
-    world_mark_chunk_dirty(world, packet->chunk_x, packet->chunk_z, dirty_flags);
-    
-    return 0;
-}
-
 int world_apply_block_update(World* world, int32_t x, int32_t y, int32_t z,
                               int32_t block_id, int dirty_flags)
 {
@@ -863,25 +785,6 @@ int world_apply_block_update(World* world, int32_t x, int32_t y, int32_t z,
     
     ChunkPos cp = world_to_chunk_pos(x, z);
     world_mark_chunk_dirty(world, cp.x, cp.z, dirty_flags);
-    
-    return 0;
-}
-
-int world_apply_multi_block_change(World* world, int32_t chunk_x, int32_t chunk_z,
-                                    const MultiBlockChangeRecord* records,
-                                    int32_t record_count, int dirty_flags)
-{
-    if (!world || !records || record_count <= 0) return -1;
-    if (dirty_flags == 0) dirty_flags = CHUNK_DIRTY_ALL;
-    
-    int result = 0;
-    for (int i = 0; i < record_count; i++) {
-        const MultiBlockChangeRecord* rec = &records[i];
-        result = world_set_block(world, rec->x, rec->y, rec->z, rec->block_id);
-        if (result != 0) return result;
-    }
-    
-    world_mark_chunk_dirty(world, chunk_x, chunk_z, dirty_flags);
     
     return 0;
 }

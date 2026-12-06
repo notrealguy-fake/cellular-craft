@@ -532,19 +532,6 @@ typedef enum ChunkDirtyFlags {
 } ChunkDirtyFlags;
 
 /**
- * @brief Apply parsed Chunk Data packet to world.
- *
- * Decodes paletted/bit-packed block sections and writes to world chunks.
- * Marks affected chunks as dirty for remeshing.
- *
- * @param world World context.
- * @param packet Parsed chunk data packet.
- * @param dirty_flags OR of ChunkDirtyFlags to apply (default: CHUNK_DIRTY_ALL).
- * @return 0 on success, non-zero on failure.
- */
-int world_apply_chunk_data(World* world, const ChunkDataPacket* packet, int dirty_flags);
-
-/**
  * @brief Apply Block Update packet to world.
  *
  * Sets a single block at the given position.
@@ -560,24 +547,6 @@ int world_apply_chunk_data(World* world, const ChunkDataPacket* packet, int dirt
  */
 int world_apply_block_update(World* world, int32_t x, int32_t y, int32_t z,
                               int32_t block_id, int dirty_flags);
-
-/**
- * @brief Apply Multi-Block Change packet to world.
- *
- * Sets multiple blocks within a chunk.
- * Marks the affected chunk as dirty for remeshing.
- *
- * @param world World context.
- * @param chunk_x Chunk X coordinate.
- * @param chunk_z Chunk Z coordinate.
- * @param records Array of block changes.
- * @param record_count Number of records.
- * @param dirty_flags OR of ChunkDirtyFlags to apply.
- * @return 0 on success, non-zero on failure.
- */
-int world_apply_multi_block_change(World* world, int32_t chunk_x, int32_t chunk_z,
-                                    const MultiBlockChangeRecord* records,
-                                    int32_t record_count, int dirty_flags);
 
 /**
  * @brief Mark a chunk as dirty for remeshing.
@@ -610,18 +579,6 @@ int world_get_chunk_dirty_flags(const World* world, int32_t chunk_x, int32_t chu
  * @return 0 on success.
  */
 int world_clear_chunk_dirty(World* world, int32_t chunk_x, int32_t chunk_z, int flags);
-
-/**
- * @brief Apply ChunkDataPacket sections to chunk, decoding bit-packed data.
- *
- * Internal helper used by world_apply_chunk_data.
- *
- * @param world World context.
- * @param chunk Target chunk.
- * @param packet Parsed chunk data packet.
- * @return 0 on success.
- */
-int world_apply_chunk_sections(World* world, Chunk* chunk, const ChunkDataPacket* packet);
 
 #ifdef __cplusplus
 }
