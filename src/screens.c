@@ -504,29 +504,6 @@ static void screen_title_init(Screen* screen) {
     td->btn_quit = ui_button_create(ui, "Quit Game", UI_BUTTON_RED,
         160 - 100, 200, 200, 20, NULL, screen);
 }
-
-    td->logo_y_offset = 0.0f;
-    td->logo_bob_timer = 0.0f;
-    td->splash_timer = 0.0f;
-    td->splash_cycle_timer = 0.0f;
-    
-    /* Generate version string */
-    snprintf(td->version_string, sizeof(td->version_string),
-             "Minecraft 26.3 (Protocol 777)");
-    
-    /* Initialize splash text */
-    srand((unsigned)time(NULL));
-    const char** splashes = (rand() % 2 == 0) ? SPLASH_TEXTS : SPLASH_TEXTS_2;
-    size_t splash_idx = rand() % 12;
-    const char* splash_src = splashes[splash_idx];
-    size_t splash_len = strlen(splash_src);
-    if (splash_len >= sizeof(td->splash_text)) splash_len = sizeof(td->splash_text) - 1;
-    for (size_t i = 0; i < splash_len; i++) {
-        td->splash_text[i] = splashes[splash_idx][i];
-    }
-    td->splash_text[splash_len] = '\0';
-    
-    /* Create UI widgets */
     UIContext* ui = screen->ui;
     
     /* Singleplayer button */
