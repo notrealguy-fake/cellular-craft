@@ -335,13 +335,24 @@ void app_destroy(AppContext* ctx)
 /* CLI Argument Parsing                                                      */
 /* ------------------------------------------------------------------------- */
 
+static char* app_strdup(const char* text)
+{
+    if (!text) return NULL;
+    size_t len = strlen(text) + 1;
+    char* copy = malloc(len);
+    if (copy) {
+        memcpy(copy, text, len);
+    }
+    return copy;
+}
+
 static void parse_server_spec(const char* spec, char** out_host, uint16_t* out_port)
 {
     if (!spec) return;
 
     char* colon = strchr(spec, ':');
     if (colon) {
-        size_t host_len = colon - spec;
+        size_t host_len = (size_t)(colon - spec);
         *out_host = malloc(host_len + 1);
         if (*out_host) {
             memcpy(*out_host, spec, host_len);
@@ -349,7 +360,7 @@ static void parse_server_spec(const char* spec, char** out_host, uint16_t* out_p
         }
         *out_port = (uint16_t)atoi(colon + 1);
     } else {
-        *out_host = strdup(spec);
+        *out_host = app_strdup(spec);
     }
 }
 
