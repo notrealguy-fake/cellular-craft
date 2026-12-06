@@ -434,13 +434,7 @@ GLuint screen_generate_server_icon_placeholder(const char* server_name) {
 
 /* ------------------------------------------------------------------------- */
 
-static void screen_title_init(Screen* screen) {
-    TitleScreenData* td = (TitleScreenData*)screen->data;
-    if (!screen || !screen->data) return;
-    UIContext* ui = screen->ui;
-    ProtocolContext* protocol = screen->protocol;
-    AccountStore* accounts = screen->accounts;
-    
+static void screen_title_init_data(TitleScreenData* td) {
     /* Create background world */
     td->bg_world = NULL;
     bg_world_create(&td->bg_world);
@@ -474,9 +468,21 @@ static void screen_title_init(Screen* screen) {
         td->splash_text[i] = splash_src[i];
     }
     td->splash_text[splash_len] = '\0';
+}
+
+/* ------------------------------------------------------------------------- */
+
+static void screen_title_init(Screen* screen) {
+    if (!screen || !screen->data) return;
+    TitleScreenData* td = (TitleScreenData*)screen->data;
+    UIContext* ui = screen->ui;
+    ProtocolContext* protocol = screen->protocol;
+    AccountStore* accounts = screen->accounts;
+    
+    screen_title_init_data(td);
     
     /* Create UI widgets */
-    UIContext* ui = screen->ui;
+    ui = screen->ui;
     
     /* Singleplayer button */
     td->btn_singleplayer = ui_button_create(ui, "Singleplayer", UI_BUTTON_STONE,
