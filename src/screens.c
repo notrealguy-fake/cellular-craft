@@ -434,14 +434,14 @@ GLuint screen_generate_server_icon_placeholder(const char* server_name) {
 
 static void screen_title_init(Screen* screen) {
     if (!screen || !screen->data) return;
-    TitleScreenData* data = (TitleScreenData*)screen->data;
+    TitleScreenData* td = (TitleScreenData*)screen->data;
     UIContext* ui = screen->ui;
     ProtocolContext* protocol = screen->protocol;
     AccountStore* accounts = screen->accounts;
     
     /* Create background world */
-    data->bg_world = NULL;
-    bg_world_create(&data->bg_world);
+    td->bg_world = NULL;
+    bg_world_create(&td->bg_world);
     if (data->bg_world) {
         bg_world_set_camera_params(data->bg_world, 
             0.2f,        /* yaw_speed ~12 deg/sec */
@@ -452,13 +452,13 @@ static void screen_title_init(Screen* screen) {
         );
     }
     
-    data->logo_y_offset = 0.0f;
-    data->logo_bob_timer = 0.0f;
-    data->splash_timer = 0.0f;
-    data->splash_cycle_timer = 0.0f;
+    td->logo_y_offset = 0.0f;
+    td->logo_bob_timer = 0.0f;
+    td->splash_timer = 0.0f;
+    td->splash_cycle_timer = 0.0f;
     
     /* Generate version string */
-    snprintf(data->version_string, sizeof(data->version_string),
+    snprintf(td->version_string, sizeof(td->version_string),
              "Minecraft 26.3 (Protocol 777)");
     
     /* Initialize splash text */
@@ -467,33 +467,34 @@ static void screen_title_init(Screen* screen) {
     size_t splash_idx = rand() % 12;
     const char* splash_src = splashes[splash_idx];
     size_t splash_len = strlen(splash_src);
-    if (splash_len >= sizeof(data->splash_text)) splash_len = sizeof(data->splash_text) - 1;
+    TitleScreenData* td = (TitleScreenData*)screen->data;
+    if (splash_len >= sizeof(td->splash_text)) splash_len = sizeof(td->splash_text) - 1;
     for (size_t i = 0; i < splash_len; i++) {
-        data->splash_text[i] = splash_src[i];
+        td->splash_text[i] = splash_src[i];
     }
-    data->splash_text[splash_len] = '\0';
+    td->splash_text[splash_len] = '\0';
     
     /* Create UI widgets */
-    /* UIContext* ui = screen->ui;  -- already declared above */
+    UIContext* ui = screen->ui;
     
     /* Singleplayer button */
-    data->btn_singleplayer = ui_button_create(ui, "Singleplayer", UI_BUTTON_STONE,
+    td->btn_singleplayer = ui_button_create(ui, "Singleplayer", UI_BUTTON_STONE,
         160 - 100, 80, 200, 20, NULL, screen);
     
     /* Multiplayer button */
-    data->btn_multiplayer = ui_button_create(ui, "Multiplayer", UI_BUTTON_STONE,
+    td->btn_multiplayer = ui_button_create(ui, "Multiplayer", UI_BUTTON_STONE,
         160 - 100, 110, 200, 20, NULL, screen);
     
     /* Options button */
-    data->btn_options = ui_button_create(ui, "Options", UI_BUTTON_STONE,
+    td->btn_options = ui_button_create(ui, "Options", UI_BUTTON_STONE,
         160 - 100, 140, 200, 20, NULL, screen);
     
     /* Account Manager button */
-    data->btn_account_manager = ui_button_create(ui, "Account Manager", UI_BUTTON_STONE,
+    td->btn_account_manager = ui_button_create(ui, "Account Manager", UI_BUTTON_STONE,
         160 - 100, 170, 200, 20, NULL, screen);
     
     /* Quit button */
-    data->btn_quit = ui_button_create(ui, "Quit Game", UI_BUTTON_RED,
+    td->btn_quit = ui_button_create(ui, "Quit Game", UI_BUTTON_RED,
         160 - 100, 200, 200, 20, NULL, screen);
 }
 
