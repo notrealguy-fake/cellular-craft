@@ -283,10 +283,15 @@ static inline Mat4 mat4_rotate_axis(Vec3 axis, float angle)
 static inline Mat4 mat4_trs(Vec3 t, Vec3 r, Vec3 s)
 {
     /* YXZ rotation order (yaw, pitch, roll) */
-    Mat4 rot = mat4_mul(&(Mat4){mat4_rotate_z(r.z).m}, &(Mat4){mat4_mul(&(Mat4){mat4_rotate_y(r.y).m}, &(Mat4){mat4_rotate_x(r.x).m}).m});
+    Mat4 rz = mat4_rotate_z(r.z);
+    Mat4 ry = mat4_rotate_y(r.y);
+    Mat4 rx = mat4_rotate_x(r.x);
+    Mat4 ryx = mat4_mul(&ry, &rx);
+    Mat4 rot = mat4_mul(&rz, &ryx);
     Mat4 trans = mat4_translate(t);
     Mat4 scal = mat4_scale(s);
-    return mat4_mul(&trans, &mat4_mul(&rot, &scal));
+    Mat4 rs = mat4_mul(&rot, &scal);
+    return mat4_mul(&trans, &rs);
 }
 
 /* ------------------------------------------------------------------------- */

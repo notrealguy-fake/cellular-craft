@@ -7,6 +7,7 @@
 
 #if defined(_WIN32)
     #include <winsock2.h>
+    #include <stdlib.h>
     #define be64toh(x) _byteswap_uint64(x)
     #define htobe64(x) _byteswap_uint64(x)
     #define be32toh(x) _byteswap_ulong(x)

@@ -2,6 +2,9 @@
 #include "platform.h"
 #include "account.h"
 
+#include <GLFW/glfw3.h>
+#include <glad/gl.h>
+
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
