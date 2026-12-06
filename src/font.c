@@ -219,8 +219,6 @@ static const uint8_t FONT_BITMAP[FONT_GLYPH_COUNT][8] = {
     {0x30, 0x18, 0x18, 0x0C, 0x18, 0x18, 0x0C, 0x00},
     /* 0x7E '~' */
     {0x00, 0x00, 0x7C, 0x82, 0x82, 0x00, 0x00, 0x00},
-    /* 0x7F DEL */
-    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
 };
 
 /* Default glyph advance widths (proportional spacing) */
@@ -230,7 +228,7 @@ const uint8_t FONT_DEFAULT_ADVANCES[FONT_GLYPH_COUNT] = {
     /* 0x40-0x4F */ 7, 7, 7, 7, 7, 7, 7, 7, 5, 5, 7, 7, 7, 7, 7, 7,
     /* 0x50-0x5F */ 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 4, 4, 4, 6, 4, 6,
     /* 0x60-0x6F */ 4, 6, 6, 6, 6, 6, 6, 6, 4, 5, 6, 6, 4, 7, 6, 6,
-    /* 0x70-0x7F */ 6, 6, 7, 6, 6, 6, 6, 5, 4, 6, 6, 4, 4, 6, 4, 4,
+    /* 0x70-0x7E */ 6, 6, 7, 6, 6, 6, 6, 5, 4, 6, 6, 4, 4, 6, 4,
 };
 
 /* Minecraft color codes (§0-§f) */

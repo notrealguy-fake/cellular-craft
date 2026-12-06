@@ -112,25 +112,28 @@ add_executable(cellular_craft src/main.c)
 target_link_libraries(cellular_craft PRIVATE cellular_craft_core)
 
 # ---------------------------------------------------------------------------
-# Texture atlas generator
+# Texture atlas generator (POSIX-only directory walker; opt-in)
 # ---------------------------------------------------------------------------
-add_executable(generate_atlas tools/generate_atlas.c)
-target_include_directories(generate_atlas PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party
-    ${GLAD_DIR}/include
-)
-target_link_libraries(generate_atlas PRIVATE glad)
-if(WIN32)
-    target_link_libraries(generate_atlas PRIVATE opengl32)
-endif()
+option(CC_BUILD_ATLAS_TOOL "Build the texture atlas generator" OFF)
+if(CC_BUILD_ATLAS_TOOL)
+    add_executable(generate_atlas tools/generate_atlas.c)
+    target_include_directories(generate_atlas PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party
+        ${GLAD_DIR}/include
+    )
+    target_link_libraries(generate_atlas PRIVATE glad)
+    if(WIN32)
+        target_link_libraries(generate_atlas PRIVATE opengl32)
+    endif()
 
-add_custom_target(generate_atlas_target
-    COMMAND generate_atlas
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-    COMMENT "Generating texture atlas from assets/textures/"
-    DEPENDS generate_atlas
-)
+    add_custom_target(generate_atlas_target
+        COMMAND generate_atlas
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "Generating texture atlas from assets/textures/"
+        DEPENDS generate_atlas
+    )
+endif()
 
 # ---------------------------------------------------------------------------
 # Tests

@@ -71,30 +71,22 @@ static float noise_perlin(float x, float y, float z) {
     int H = noise_hash(X + 1, Y + 1, Z + 1);
     
     float n000 = noise_grad(A, x, y, z);
-    float n001 = noise_grad(A, x, y, z - 1);
-    float n010 = noise_grad(A, x, y - 1, z);
-    float n011 = noise_grad(A, x, y - 1, z - 1);
     float n100 = noise_grad(B, x - 1, y, z);
-    float n101 = noise_grad(B, x - 1, y, z - 1);
-    float n110 = noise_grad(B, x - 1, y - 1, z);
-    float n111 = noise_grad(B, x - 1, y - 1, z - 1);
-    float n000 = noise_grad(E, x, y, z + 1);
-    float n001 = noise_grad(E, x, y, z);
-    float n010 = noise_grad(E, x, y - 1, z + 1);
-    float n011 = noise_grad(E, x, y - 1, z);
-    float n100 = noise_grad(F, x - 1, y, z + 1);
-    float n101 = noise_grad(F, x - 1, y, z);
-    float n110 = noise_grad(F, x - 1, y - 1, z + 1);
-    float n111 = noise_grad(F, x - 1, y - 1, z);
+    float n010 = noise_grad(C, x, y - 1, z);
+    float n110 = noise_grad(D, x - 1, y - 1, z);
+    float n001 = noise_grad(E, x, y, z - 1);
+    float n101 = noise_grad(F, x - 1, y, z - 1);
+    float n011 = noise_grad(G, x, y - 1, z - 1);
+    float n111 = noise_grad(H, x - 1, y - 1, z - 1);
+
+    float x00 = lerp(n000, n100, u);
+    float x10 = lerp(n010, n110, u);
+    float x01 = lerp(n001, n101, u);
+    float x11 = lerp(n011, n111, u);
+    float y0 = lerp(x00, x10, v);
+    float y1 = lerp(x01, x11, v);
     
-    float x1 = lerp(n000, n100, u);
-    float x2 = lerp(n010, n110, u);
-    float y1 = lerp(n001, n101, u);
-    float y2 = lerp(n011, n111, u);
-    float z1 = lerp(x1, y1, v);
-    float z2 = lerp(x2, y2, v);
-    
-    return lerp(z1, z2, w);
+    return lerp(y0, y1, w);
 }
 
 static float noise_octaves(float x, float y, float z, int octaves, float persistence, float scale) {
@@ -136,20 +128,20 @@ static BgChunk* bg_world_get_or_create_chunk(BgWorld* world, int32_t chunk_x, in
     
     if (world->chunk_count >= BG_WORLD_MAX_CHUNKS) return NULL;
     
-    BgChunk* chunk = &world->chunks[world->chunk_count++];
-    chunk->chunk_x = chunk_x;
-    chunk->chunk_z = chunk_z;
-    chunk->generated = false;
-    chunk->dirty = false;
-    chunk->mesh_vao = 0;
-    chunk->mesh_vbo = 0;
-    chunk->mesh_ebo = 0;
-    chunk->index_count = 0;
-    chunk->mesh_dirty = true;
-    memset(chunk->blocks, 0, BG_CHUNK_VOLUME);
-    memset(chunk->block_light, 0, BG_CHUNK_VOLUME);
-    memset(chunk->sky_light, 0, BG_CHUNK_VOLUME);
-    return chunk;
+    BgChunk* new_chunk = &world->chunks[world->chunk_count++];
+    new_chunk->chunk_x = chunk_x;
+    new_chunk->chunk_z = chunk_z;
+    new_chunk->generated = false;
+    new_chunk->dirty = false;
+    new_chunk->mesh_vao = 0;
+    new_chunk->mesh_vbo = 0;
+    new_chunk->mesh_ebo = 0;
+    new_chunk->index_count = 0;
+    new_chunk->mesh_dirty = true;
+    memset(new_chunk->blocks, 0, BG_CHUNK_VOLUME);
+    memset(new_chunk->block_light, 0, BG_CHUNK_VOLUME);
+    memset(new_chunk->sky_light, 0, BG_CHUNK_VOLUME);
+    return new_chunk;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -475,10 +467,6 @@ void bg_world_get_camera_uniforms(const BgWorld* world, BgCameraUniforms* out_un
     out_uniforms->time = world->time;
 }
 
-void bg_world_get_camera_uniforms(const BgWorld* world, BgCameraUniforms* out_uniforms) {
-    /* Already defined above */
-}
-
 Vec3 bg_world_get_camera_pos(const BgWorld* world) {
     return world ? world->camera_pos : (Vec3){0, 0, 0};
 }
@@ -541,40 +529,39 @@ int bg_clouds_init(BgWorld* world) {
     const float cloud_height = CLOUD_HEIGHT;
     const float cloud_spread = 500.0f;
     
-    size_t vertex_count = cloud_count * 4;
-    float* vertices = malloc(vertex_count * 4 * sizeof(float));  /* x, y, z, tex */
-    if (!vertices) return -1;
+    size_t vertex_count = (size_t)cloud_count * 4;
+    float* cloud_vertices = malloc(vertex_count * 5 * sizeof(float));  /* x, y, z, u, v */
+    if (!cloud_vertices) return -1;
     
     srand((unsigned)time(NULL));
-    int v = 0;
+    size_t v = 0;
     for (int i = 0; i < cloud_count; i++) {
         float cx = (rand() / (float)RAND_MAX - 0.5f) * cloud_spread * 2;
         float cz = (rand() / (float)RAND_MAX - 0.5f) * cloud_spread * 2;
         float cy = cloud_height + (rand() / (float)RAND_MAX) * 20.0f;
         float size = 20.0f + (rand() / (float)RAND_MAX) * 30.0f;
         
-        /* Billboard quad */
+        /* Billboard quad, offset around the cloud centre. */
         float hw = size * 0.5f;
         float hh = size * 0.3f;
-        float vertices[] = {
-            -hw, -hh, 0, 0, 0,
-             hw, -hh, 0, 1, 0,
-             hw,  hh, 0, 1, 1,
-            -hw,  hh, 0, 0, 1,
+        float quad[20] = {
+            cx - hw, cy - hh, cz, 0, 0,
+            cx + hw, cy - hh, cz, 1, 0,
+            cx + hw, cy + hh, cz, 1, 1,
+            cx - hw, cy + hh, cz, 0, 1,
         };
-        memcpy(&vertices[v], vertices, 20 * sizeof(float));
+        memcpy(&cloud_vertices[v], quad, sizeof(quad));
         v += 20;
     }
     
-    world->cloud_vertex_count = cloud_count * 4;
+    world->cloud_vertex_count = vertex_count;
     
     glGenVertexArrays(1, &world->cloud_vao);
     glGenBuffers(1, &world->cloud_vbo);
     
     glBindVertexArray(world->cloud_vao);
-    glGenBuffers(1, &world->cloud_vbo);
     glBindBuffer(GL_ARRAY_BUFFER, world->cloud_vbo);
-    glBufferData(GL_ARRAY_BUFFER, vertex_count * 5 * sizeof(float), vertices, GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vertex_count * 5 * sizeof(float)), cloud_vertices, GL_STATIC_DRAW);
     
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
@@ -582,7 +569,7 @@ int bg_clouds_init(BgWorld* world) {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
     
     glBindVertexArray(0);
-    free(vertices);
+    free(cloud_vertices);
     
     return 0;
 }
@@ -625,39 +612,6 @@ void bg_clouds_render(const BgWorld* world, const BgCameraUniforms* camera_unifo
 void bg_water_render(const BgWorld* world, const BgCameraUniforms* camera_uniforms) {
     (void)world;
     (void)camera_uniforms;
-    /* Water rendering placeholder */
-}
-
-void bg_sky_render(const BgWorld* world, const BgCameraUniforms* camera_uniforms) {
-    (void)camera_uniforms;
-    if (!world || !world->sky_vao) return;
-    
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    
-    glBindVertexArray(world->sky_vao);
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-    glBindVertexArray(0);
-}
-
-void bg_clouds_render(const BgWorld* world, const BgCameraUniforms* camera_uniforms) {
-    (void)camera_uniforms;
-    if (!world || !world->cloud_vao || world->cloud_vertex_count == 0) return;
-    
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    
-    glBindVertexArray(world->cloud_vao);
-    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)world->cloud_vertex_count);
-    glBindVertexArray(0);
-    
-    glDepthMask(GL_TRUE);
-}
-
-void bg_water_render(const BgWorld* world, const BgCameraUniforms* camera_uniforms) {
-    (void)world; (void)camera_uniforms;
     /* Water rendering placeholder */
 }
 

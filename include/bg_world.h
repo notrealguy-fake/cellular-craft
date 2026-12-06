@@ -46,6 +46,10 @@ typedef enum BgBlockType {
     BG_BLOCK_LOG = 8,
     BG_BLOCK_SNOW = 9,
     BG_BLOCK_ICE = 10,
+    BG_BLOCK_COAL_ORE = 11,
+    BG_BLOCK_IRON_ORE = 12,
+    BG_BLOCK_GOLD_ORE = 13,
+    BG_BLOCK_DIAMOND_ORE = 14,
 } BgBlockType;
 
 /* Chunk data structure */
