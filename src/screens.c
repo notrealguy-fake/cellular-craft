@@ -504,28 +504,6 @@ static void screen_title_init(Screen* screen) {
     td->btn_quit = ui_button_create(ui, "Quit Game", UI_BUTTON_RED,
         160 - 100, 200, 200, 20, NULL, screen);
 }
-    UIContext* ui = screen->ui;
-    
-    /* Singleplayer button */
-    td->btn_singleplayer = ui_button_create(ui, "Singleplayer", UI_BUTTON_STONE,
-        160 - 100, 80, 200, 20, NULL, screen);
-    
-    /* Multiplayer button */
-    td->btn_multiplayer = ui_button_create(ui, "Multiplayer", UI_BUTTON_STONE,
-        160 - 100, 110, 200, 20, NULL, screen);
-    
-    /* Options button */
-    td->btn_options = ui_button_create(ui, "Options", UI_BUTTON_STONE,
-        160 - 100, 140, 200, 20, NULL, screen);
-    
-    /* Account Manager button */
-    td->btn_account_manager = ui_button_create(ui, "Account Manager", UI_BUTTON_STONE,
-        160 - 100, 170, 200, 20, NULL, screen);
-    
-    /* Quit button */
-    td->btn_quit = ui_button_create(ui, "Quit Game", UI_BUTTON_RED,
-        160 - 100, 200, 200, 20, NULL, screen);
-}
 
 static void screen_title_destroy(Screen* screen) {
     if (!screen || !screen->data) return;
