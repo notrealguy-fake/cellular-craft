@@ -442,7 +442,7 @@ static void screen_title_init(Screen* screen) {
     /* Create background world */
     td->bg_world = NULL;
     bg_world_create(&td->bg_world);
-    if (data->bg_world) {
+    if (td->bg_world) {
         bg_world_set_camera_params(data->bg_world, 
             0.2f,        /* yaw_speed ~12 deg/sec */
             0.07f,        /* pitch_amplitude ~4 degrees */
@@ -467,7 +467,6 @@ static void screen_title_init(Screen* screen) {
     size_t splash_idx = rand() % 12;
     const char* splash_src = splashes[splash_idx];
     size_t splash_len = strlen(splash_src);
-    TitleScreenData* td = (TitleScreenData*)screen->data;
     if (splash_len >= sizeof(td->splash_text)) splash_len = sizeof(td->splash_text) - 1;
     for (size_t i = 0; i < splash_len; i++) {
         td->splash_text[i] = splash_src[i];
