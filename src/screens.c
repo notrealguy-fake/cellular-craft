@@ -7,7 +7,10 @@
 #include <stdio.h>
 #include <math.h>
 #include <stdarg.h>
-#include <time.h>\n\n/* Platform-specific OpenGL includes */\n#include <GLFW/glfw3.h>
+#include <time.h>
+
+/* Platform-specific OpenGL includes */
+#include <GLFW/glfw3.h>
 #if defined(_WIN32)
     #include <windows.h>
     #include <glad/gl.h>
@@ -1172,4 +1175,5 @@ GLuint screen_generate_server_icon_placeholder(const char* server_name) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     return texture;
 }
+
 
