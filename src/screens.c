@@ -465,12 +465,13 @@ static void screen_title_init(Screen* screen) {
     srand((unsigned)time(NULL));
     const char** splashes = (rand() % 2 == 0) ? SPLASH_TEXTS : SPLASH_TEXTS_2;
     size_t splash_idx = rand() % 12;
-    size_t copy_len = strlen(splashes[splash_idx]);
-    if (copy_len >= sizeof(data->splash_text)) copy_len = sizeof(data->splash_text) - 1;
-    for (size_t i = 0; i < copy_len; i++) {
-        data->splash_text[i] = splashes[splash_idx][i];
+    const char* splash_src = splashes[splash_idx];
+    size_t splash_len = strlen(splash_src);
+    if (splash_len >= sizeof(data->splash_text)) splash_len = sizeof(data->splash_text) - 1;
+    for (size_t i = 0; i < splash_len; i++) {
+        data->splash_text[i] = splash_src[i];
     }
-    data->splash_text[copy_len] = '\0';
+    data->splash_text[splash_len] = '\0';
     
     /* Create UI widgets */
     /* UIContext* ui = screen->ui;  -- already declared above */
