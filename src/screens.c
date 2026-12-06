@@ -507,15 +507,16 @@ static void screen_title_init(Screen* screen) {
 
 static void screen_title_destroy(Screen* screen) {
     if (!screen || !screen->data) return;
+    TitleScreenData* td = (TitleScreenData*)screen->data;
     /* Cleanup logo texture */
-    if (((TitleScreenData*)screen->data)->logo_texture) {
-        glDeleteTextures(1, &((TitleScreenData*)screen->data)->logo_texture);
-        ((TitleScreenData*)screen->data)->logo_texture = 0;
+    if (td->logo_texture) {
+        glDeleteTextures(1, &td->logo_texture);
+        td->logo_texture = 0;
     }
     /* Destroy background world */
-    if (((TitleScreenData*)screen->data)->bg_world) {
-        bg_world_destroy(((TitleScreenData*)screen->data)->bg_world);
-        ((TitleScreenData*)screen->data)->bg_world = NULL;
+    if (td->bg_world) {
+        bg_world_destroy(td->bg_world);
+        td->bg_world = NULL;
     }
     free(screen->data);
     screen->data = NULL;
