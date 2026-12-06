@@ -464,7 +464,9 @@ static void screen_title_init(Screen* screen) {
     size_t splash_idx = rand() % 12;
     size_t copy_len = strlen(splashes[splash_idx]);
     if (copy_len >= sizeof(data->splash_text)) copy_len = sizeof(data->splash_text) - 1;
-    memcpy(data->splash_text, splashes[splash_idx], copy_len);
+    for (size_t i = 0; i < copy_len; i++) {
+        data->splash_text[i] = splashes[splash_idx][i];
+    }
     data->splash_text[copy_len] = '\0';
     
     /* Create UI widgets */
