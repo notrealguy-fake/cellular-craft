@@ -25,59 +25,29 @@ extern "C" {
  * - All functions take explicit ShaderProgram*; no global state.
  */
 
-/* Shader types */
+/* Shader program types */
 typedef enum ShaderType {
-    SHADER_VERTEX   = 0x8B31,  /* GL_VERTEX_SHADER */
-    SHADER_FRAGMENT = 0x8B30,  /* GL_FRAGMENT_SHADER */
-    SHADER_GEOMETRY = 0x8DD9   /* GL_GEOMETRY_SHADER */
+    SHADER_BLOCK = 0,   /* Block rendering with texture array, fog, sunlight */
+    SHADER_COLOR,       /* Simple vertex color passthrough */
+    SHADER_GRID         /* Debug grid lines */
 } ShaderType;
-
-/* Uniform types for validation */
-typedef enum UniformType {
-    UNIFORM_FLOAT,
-    UNIFORM_VEC2,
-    UNIFORM_VEC3,
-    UNIFORM_VEC4,
-    UNIFORM_INT,
-    UNIFORM_IVEC2,
-    UNIFORM_IVEC3,
-    UNIFORM_IVEC4,
-    UNIFORM_UINT,
-    UNIFORM_UIVEC2,
-    UNIFORM_UIVEC3,
-    UNIFORM_UIVEC4,
-    UNIFORM_BOOL,
-    UNIFORM_MAT2,
-    UNIFORM_MAT3,
-    UNIFORM_MAT4,
-    UNIFORM_SAMPLER_1D,
-    UNIFORM_SAMPLER_2D,
-    UNIFORM_SAMPLER_3D,
-    UNIFORM_SAMPLER_CUBE
-} UniformType;
 
 /* Opaque shader program handle */
 typedef struct ShaderProgram ShaderProgram;
 
 /**
- * @brief Create a shader program from vertex and fragment shader sources.
+ * @brief Create a shader program by type (loads from assets/shaders/).
  *
- * @param vertex_src Vertex shader source code (null-terminated).
- * @param fragment_src Fragment shader source code (null-terminated).
+ * @param type Shader type (SHADER_BLOCK, SHADER_COLOR, SHADER_GRID).
  * @param out_program Pointer to receive created program.
  * @return 0 on success, non-zero on failure (check shader_get_error()).
  */
-int shader_create(const char* vertex_src, const char* fragment_src, ShaderProgram** out_program);
+int shader_create(ShaderType type, ShaderProgram** out_program);
 
 /**
- * @brief Create a shader program from files.
- *
- * @param vertex_path Path to vertex shader file.
- * @param fragment_path Path to fragment shader file.
- * @param out_program Pointer to receive created program.
- * @return 0 on success, non-zero on failure.
+ * @brief Destroy shader program and free resources.
  */
-int shader_create_from_files(const char* vertex_path, const char* fragment_path, ShaderProgram** out_program);
+void shader_destroy(ShaderProgram* program);
 
 /**
  * @brief Destroy a shader program and free resources.
@@ -109,86 +79,107 @@ int shader_unbind(void);
 const char* shader_get_error(void);
 
 /* ------------------------------------------------------------------------- */
-/* Uniform Setters                                                           */
+/* Shader Program Usage                                                      */
 /* ------------------------------------------------------------------------- */
 
 /**
- * @brief Set a uniform by location (faster than by name).
+ * @brief Bind a shader program for use.
  *
- * @param program Shader program (must be bound).
- * @param location Uniform location from shader_get_uniform_location().
- * @param type Uniform type.
- * @param count Number of elements (1 for scalars, >1 for arrays).
- * @param value Pointer to value data.
+ * @param program Shader program to bind.
  * @return 0 on success, non-zero on failure.
  */
-int shader_set_uniform(ShaderProgram* program, int location, UniformType type, int count, const void* value);
+int shader_use(ShaderProgram* program);
+
+/* ------------------------------------------------------------------------- */
+/* Uniform Setters (by name, with location caching)                          */
+/* ------------------------------------------------------------------------- */
 
 /**
- * @brief Set a uniform by name (caches location on first call).
+ * @brief Set a mat4 uniform by name.
  *
- * @param program Shader program (must be bound).
+ * @param program Shader program (must be bound via shader_use).
  * @param name Uniform name.
- * @param type Uniform type.
- * @param count Number of elements (1 for scalars, >1 for arrays).
- * @param value Pointer to value data.
+ * @param mat Pointer to 16 floats (column-major).
  * @return 0 on success, non-zero on failure.
  */
-int shader_set_uniform_named(ShaderProgram* program, const char* name, UniformType type, int count, const void* value);
+int shader_set_mat4(ShaderProgram* program, const char* name, const float* mat);
 
-/* Convenience uniform setters (by location) */
+/**
+ * @brief Set a mat3 uniform by name.
+ *
+ * @param program Shader program (must be bound via shader_use).
+ * @param name Uniform name.
+ * @param mat Pointer to 9 floats (column-major).
+ * @return 0 on success, non-zero on failure.
+ */
+int shader_set_mat3(ShaderProgram* program, const char* name, const float* mat);
 
-static inline int shader_set_float(ShaderProgram* prog, int loc, float v)
-{
-    return shader_set_uniform(prog, loc, UNIFORM_FLOAT, 1, &v);
+/**
+ * @brief Set a vec3 uniform by name.
+ *
+ * @param program Shader program (must be bound via shader_use).
+ * @param name Uniform name.
+ * @param x, y, z Components of the vector.
+ * @return 0 on success, non-zero on failure.
+ */
+int shader_set_vec3(ShaderProgram* program, const char* name, float x, float y, float z);
+
+/**
+ * @brief Set a vec4 uniform by name.
+ *
+ * @param program Shader program (must be bound via shader_use).
+ * @param name Uniform name.
+ * @param x, y, z, w Components of the vector.
+ * @return 0 on success, non-zero on failure.
+ */
+int shader_set_vec4(ShaderProgram* program, const char* name, float x, float y, float z, float w);
+
+/**
+ * @brief Set a float uniform by name.
+ *
+ * @param program Shader program (must be bound via shader_use).
+ * @param name Uniform name.
+ * @param value Float value.
+ * @return 0 on success, non-zero on failure.
+ */
+int shader_set_float(ShaderProgram* program, const char* name, float value);
+
+/**
+ * @brief Set an int uniform by name.
+ *
+ * @param program Shader program (must be bound via shader_use).
+ * @param name Uniform name.
+ * @param value Integer value.
+ * @return 0 on success, non-zero on failure.
+ */
+int shader_set_int(ShaderProgram* program, const char* name, int value);
+
+/**
+ * @brief Set a uint uniform by name.
+ *
+ * @param program Shader program (must be bound via shader_use).
+ * @param name Uniform name.
+ * @param value Unsigned integer value.
+ * @return 0 on success, non-zero on failure.
+ */
+int shader_set_uint(ShaderProgram* program, const char* name, unsigned int value);
+
+/* ------------------------------------------------------------------------- */
+/* Error Reporting                                                           */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * @brief Get last shader error message.
+ *
+ * @return Error string, or "No error" if no error occurred.
+ */
+const char* shader_get_error(void);
+
+#ifdef __cplusplus
 }
+#endif
 
-static inline int shader_set_vec3(ShaderProgram* prog, int loc, Vec3 v)
-{
-    return shader_set_uniform(prog, loc, UNIFORM_VEC3, 1, &v);
-}
-
-static inline int shader_set_vec4(ShaderProgram* prog, int loc, Vec4 v)
-{
-    return shader_set_uniform(prog, loc, UNIFORM_VEC4, 1, &v);
-}
-
-static inline int shader_set_mat4(ShaderProgram* prog, int loc, const Mat4* m)
-{
-    return shader_set_uniform(prog, loc, UNIFORM_MAT4, 1, m->m);
-}
-
-static inline int shader_set_int(ShaderProgram* prog, int loc, int v)
-{
-    return shader_set_uniform(prog, loc, UNIFORM_INT, 1, &v);
-}
-
-/* Convenience uniform setters (by name) */
-
-static inline int shader_set_float_named(ShaderProgram* prog, const char* name, float v)
-{
-    return shader_set_uniform_named(prog, name, UNIFORM_FLOAT, 1, &v);
-}
-
-static inline int shader_set_vec3_named(ShaderProgram* prog, const char* name, Vec3 v)
-{
-    return shader_set_uniform_named(prog, name, UNIFORM_VEC3, 1, &v);
-}
-
-static inline int shader_set_vec4_named(ShaderProgram* prog, const char* name, Vec4 v)
-{
-    return shader_set_uniform_named(prog, name, UNIFORM_VEC4, 1, &v);
-}
-
-static inline int shader_set_mat4_named(ShaderProgram* prog, const char* name, const Mat4* m)
-{
-    return shader_set_uniform_named(prog, name, UNIFORM_MAT4, 1, m->m);
-}
-
-static inline int shader_set_int_named(ShaderProgram* prog, const char* name, int v)
-{
-    return shader_set_uniform_named(prog, name, UNIFORM_INT, 1, &v);
-}
+#endif /* CELLULAR_CRAFT_SHADER_H */
 
 /**
  * @brief Get uniform location by name (caches for reuse).
